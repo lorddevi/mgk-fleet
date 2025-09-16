@@ -1,32 +1,32 @@
 {
   disko.devices = {
-    main = {
-      type = "disk";
-      device = "/dev/sda";
-      eraseAll = true;
-      content = {
-        type = "gpt";
-        partitions = {
-          boot = {
-            size = "512M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
+    disk = {
+      main = {
+        type = "disk";
+        device = "/dev/sda";
+        content = {
+          type = "gpt";
+          partitions = {
+            boot = {
+              size = "512M";
+              type = "EF00";
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot";
+              };
             };
-          };
-          zfs = {
-            size = "100%";
-            content = {
-              type = "zfs";
-              pool = "nixos-01";
+            zfs = {
+              size = "100%";
+              content = {
+                type = "zfs";
+                pool = "nixos-01";
+              };
             };
           };
         };
       };
     };
-
     zpool = {
       "nixos-01" = {
         type = "zpool";

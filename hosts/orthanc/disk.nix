@@ -1,37 +1,49 @@
 {
   disko.devices = {
-    nvme0 = {
-      type = "disk";
-      device = "/dev/nvme0n1";
-      eraseAll = true;
-      content = {
-        type = "gpt";
-        partitions = {
-          boot = {
-            size = "512M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
+    disk = {
+      nvme0 = {
+        type = "disk";
+        device = "/dev/nvme0n1";
+        content = {
+          type = "gpt";
+          partitions = {
+            boot = {
+              size = "512M";
+              type = "EF00";
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot";
+              };
+            };
+            zfs = { 
+              size = "100%";
+              content = { 
+                type = "zfs";
+                pool = "orthanc";
+              };
             };
           };
-          zfs = { size = "100%"; };
         };
       };
-    };
-    nvme1 = {
-      type = "disk";
-      device = "/dev/nvme1n1";
-      eraseAll = true;
-      content = {
-        type = "gpt";
-        partitions = {
-          boot = {
-            size = "512M";
-            type = "EF00";
+      nvme1 = {
+        type = "disk";
+        device = "/dev/nvme1n1";
+        content = {
+          type = "gpt";
+          partitions = {
+            boot = {
+              size = "512M";
+              type = "EF00";
+            };
+            zfs = { 
+              size = "100%";
+              content = { 
+                type = "zfs";
+                pool = "orthanc";
+              };
+            };
           };
-          zfs = { size = "100%"; };
         };
       };
     };
@@ -40,7 +52,6 @@
       "orthanc" = {
         type = "zpool";
         mode = "mirror";
-        devices = [ "/dev/nvme0n1p2" "/dev/nvme1n1p2" ];
         rootFsOptions = {
           compression = "zstd";
           "com.sun:auto-snapshot" = "false";
