@@ -39,22 +39,20 @@
     networking.networkmanager.enable = true;
 
     # Define a declarative connection profile for the primary LAN interface.
-    networking.connections = {
+    networking.networkmanager.ensureProfiles.profiles = {
       "LAN" = {
-        type = "ethernet";
-        interfaceName = config.mgk.networking.interface;
-        ip4 = {
+        connection.id = "LAN";
+        connection.type = "ethernet";
+        connection.interface-name = config.mgk.networking.interface;
+        ipv4 = {
           method = "manual";
-          addresses = [{
-            address = config.mgk.networking.ipAddress;
-            prefix = config.mgk.networking.subnet;
-          }];
+          addresses = "${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet}";
           gateway = config.mgk.networking.gateway;
+          dns = lib.concatStringsSep ";" config.mgk.networking.dns;
         };
       };
     };
 
-    # Also set system-wide DNS as a fallback.
-    networking.nameservers = config.mgk.networking.dns;
+    
   };
 }

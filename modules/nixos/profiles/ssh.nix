@@ -8,7 +8,7 @@
   services.openssh = {
     enable = true;
     # Set custom SSH port.
-    port = 42042;
+    ports = [ 42042 ];
     # Allow password authentication for root and normal users for our initial setup.
     # It is highly recommended to disable this and use key-based auth in the future.
     settings = {
