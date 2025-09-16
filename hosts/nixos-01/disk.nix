@@ -5,11 +5,8 @@
         type = "disk";
         device = "/dev/sda";
         
-        # Thoroughly wipe the disk before partitioning to remove old ZFS signatures.
-        prePartitioningCommands = ''
-          sgdisk --zap-all /dev/sda
-          wipefs -a /dev/sda
-        '';
+        # Thoroughly wipe the disk before partitioning.
+        zap_all = true;
 
         content = {
           type = "gpt";

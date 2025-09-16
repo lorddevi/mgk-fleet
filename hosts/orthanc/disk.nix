@@ -32,10 +32,7 @@
         device = "/dev/nvme1n1";
 
         # Thoroughly wipe the second disk.
-        prePartitioningCommands = ''
-          sgdisk --zap-all /dev/nvme1n1
-          wipefs -a /dev/nvme1n1
-        '';
+        zap_all = true;
 
         content = {
           type = "gpt";
