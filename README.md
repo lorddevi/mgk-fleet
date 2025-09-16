@@ -210,6 +210,14 @@ Let's say you want to create a shared Emacs configuration for both `ld` and `roo
 
 This same pattern applies to any new role, profile, or complex user-level application. The structure provides a clear place to put the new logic and a standard mechanism (`imports`) for applying it.
 
+## Usage
+### Building the Configurations
+To build the configurations, and test them out, this command needs to be ran (Replace the hostname in the middle of the command with the hostname you desire to build:
+
+```
+nix build .#nixosConfigurations.nixos-01.config.system.build.toplevel
+```
+
 ## Roadmap
 
 This section outlines future goals and advanced features to be implemented in MGK Fleet.
