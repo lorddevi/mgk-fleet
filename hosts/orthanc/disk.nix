@@ -6,10 +6,7 @@
         device = "/dev/nvme0n1";
         
         # Thoroughly wipe the disk before partitioning.
-        prePartitioningCommands = ''
-          sgdisk --zap-all /dev/nvme0n1
-          wipefs -a /dev/nvme0n1
-        '';
+        eraseAll = true;
 
         content = {
           type = "gpt";
@@ -32,7 +29,7 @@
         device = "/dev/nvme1n1";
 
         # Thoroughly wipe the second disk.
-        zap_all = true;
+        eraseAll = true;
 
         content = {
           type = "gpt";

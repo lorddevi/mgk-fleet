@@ -6,7 +6,7 @@
         device = "/dev/sda";
         
         # Thoroughly wipe the disk before partitioning.
-        zap_all = true;
+        eraseAll = true;
 
         content = {
           type = "gpt";
