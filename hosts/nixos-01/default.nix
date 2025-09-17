@@ -37,7 +37,7 @@
   };
 
   # --- System Settings ---
-  boot.loader.grub.devices = [ "/dev/sda" ];
+  
   networking.hostName = "nixos-01";
 
   # This value determines the NixOS release from which the default
