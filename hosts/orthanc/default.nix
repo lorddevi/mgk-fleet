@@ -36,10 +36,11 @@
   };
 
   # --- System Settings ---
-  boot.loader.grub.mirroredBoots = [
-    { devices = [ "/dev/nvme0n1" ]; path = "/boot"; }
-    { devices = [ "/dev/nvme1n1" ]; path = "/boot"; }
-  ];
+  boot.loader.grub.enable = true;
+  boot.loader.grub.efiSupport = true;
+  boot.loader.grub.device = "nodev";
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.efi.efiSysMountPoint = "/boot";
   networking.hostName = "orthanc";
 
   # This value determines the NixOS release from which the default

@@ -37,7 +37,11 @@
   };
 
   # --- System Settings ---
-  boot.loader.grub.devices = [ "/dev/sda" ];
+  boot.loader.grub.enable = true;
+  boot.loader.grub.efiSupport = true;
+  boot.loader.grub.device = "nodev";
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.efi.efiSysMountPoint = "/boot";
   networking.hostName = "nixos-01";
 
   # This value determines the NixOS release from which the default
