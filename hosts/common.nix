@@ -25,10 +25,6 @@
   };
 
   # --- Users ---
-  boot.loader.grub.efiSupport = true;
-  boot.loader.grub.efiInstallAsRemovable = true;
-  boot.loader.efi.canTouchEfiVariables = false;
-
   users.users.ld = {
     isNormalUser = true;
     description = "Lord Devi";
