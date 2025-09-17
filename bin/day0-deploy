@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+
+# day0-deploy - Deploy NixOS configuration to a bare metal host
+# Usage: ./bin/day0-deploy <hostname> <ip-address> [--noconfirm]
+
+set -euo pipefail
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Default values
+NO_CONFIRM=false
+
+# Function to display help
+show_help() {
+    echo -e "${GREEN}day0-deploy - Deploy NixOS configuration to a bare metal host${NC}"
+    echo -e "\n${YELLOW}WARNING: This is a DESTRUCTIVE operation that will ERASE ALL DATA on the target machine!${NC}\n"
+    echo -e "${GREEN}Usage:${NC} $0 <hostname> <ip-address> [--noconfirm]"
+    echo -e "${GREEN}Example:${NC} $0 nixos-01 10.1.0.30"
+    echo -e "\n${YELLOW}Options:${NC}"
+    echo -e "  --noconfirm    Skip confirmation prompt (use with extreme caution!)"
+    echo -e "  --help         Show this help message"
+    echo -e "\n${YELLOW}Available configurations:${NC}"
+    # List directories in hosts/ that don't contain .nix extension
+    find "$REPO_ROOT/hosts/" -maxdepth 1 -mindepth 1 -type d -exec basename {} \; 2>/dev/null || echo "No configurations found in hosts/ directory"
+    exit 0
+}
+
+# First handle help flag if present
+for arg in "$@"; do
+    if [[ "$arg" == "--help" || "$arg" == "-h" ]]; then
+        show_help
+        exit 0
+    fi
+    if [[ "$arg" == "--noconfirm" ]]; then
+        NO_CONFIRM=true
+    fi
+done
+
+# Now process positional arguments
+if [ $# -lt 2 ]; then
+    echo -e "${RED}Error: Missing required arguments${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# First argument is hostname, second is IP address
+HOSTNAME="$1"
+TARGET_IP="$2"
+
+# Shift to check for --noconfirm flag
+shift 2
+
+# Check for any remaining arguments (like --noconfirm if not already set)
+for arg in "$@"; do
+    if [[ "$arg" == "--noconfirm" ]]; then
+        NO_CONFIRM=true
+    else
+        echo -e "${RED}Error: Unknown argument '$arg'${NC}" >&2
+        show_help
+        exit 1
+    fi
+done
+
+# Validate required arguments
+if [ -z "${HOSTNAME:-}" ] || [ -z "${TARGET_IP:-}" ]; then
+    echo -e "${RED}Error: Missing required arguments${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Change to the repository root
+cd "$REPO_ROOT" || {
+    echo -e "${RED}Error: Could not change to repository root${NC}" >&2
+    exit 1
+}
+
+# Check if the host configuration exists
+if [ ! -d "hosts/$HOSTNAME" ]; then
+    echo -e "${RED}Error: No configuration found for host '$HOSTNAME'${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Show deployment summary
+echo -e "\n${YELLOW}=== Deployment Summary ===${NC}"
+echo -e "${GREEN}Hostname:${NC} $HOSTNAME"
+echo -e "${GREEN}Target IP:${NC} $TARGET_IP"
+echo -e "${GREEN}Command to be executed:${NC} nixos-anywhere --flake .#$HOSTNAME root@$TARGET_IP"
+echo ""
+
+# Show warning and get confirmation
+if [ "$NO_CONFIRM" = false ]; then
+    echo -e "${RED}WARNING: This operation will DESTROY ALL DATA on the target machine!${NC}"
+    echo -e "The following actions will be performed:"
+    echo -e "1. Connect to root@$TARGET_IP"
+    echo -e "2. WIPE ALL DISKS on the target machine"
+    echo -e "3. Install NixOS with the configuration from the '$HOSTNAME' host"
+    echo -e "\n${RED}THIS CANNOT BE UNDONE!${NC}\n"
+    
+    read -p "Are you absolutely sure you want to continue? (Type 'YES' to confirm): " CONFIRM
+    if [ "$CONFIRM" != "YES" ]; then
+        echo -e "${YELLOW}Deployment cancelled by user${NC}"
+        exit 1
+    fi
+    
+    # Second confirmation for extra safety
+    echo -e "\n${RED}FINAL WARNING: This will ERASE ALL DATA on $TARGET_IP!${NC}"
+    read -p "Type 'CONFIRM' to proceed with the deployment: " FINAL_CONFIRM
+    if [ "$FINAL_CONFIRM" != "CONFIRM" ]; then
+        echo -e "${YELLOW}Deployment cancelled by user${NC}"
+        exit 1
+    fi
+fi
+
+# Execute the deployment
+echo -e "\n${GREEN}Starting deployment to $HOSTNAME ($TARGET_IP)...${NC}"
+set -x  # Show the command being executed
+nixos-anywhere --flake ".#$HOSTNAME" "root@$TARGET_IP"
+DEPLOYMENT_EXIT_CODE=$?
+set +x
+
+# Show result
+if [ $DEPLOYMENT_EXIT_CODE -eq 0 ]; then
+    echo -e "\n${GREEN}✅ Successfully deployed $HOSTNAME to $TARGET_IP${NC}"
+    echo -e "The system will now reboot with the new configuration."
+else
+    echo -e "\n${RED}❌ Deployment to $HOSTNAME failed with exit code $DEPLOYMENT_EXIT_CODE${NC}" >&2
+    echo -e "Check the error messages above for details."
+    exit $DEPLOYMENT_EXIT_CODE
+fi
