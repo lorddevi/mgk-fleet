@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+
+# test-build - Test build NixOS configurations for different hosts
+# Usage: ./bin/test-build <hostname>
+
+set -euo pipefail
+
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Function to display help
+show_help() {
+    echo -e "Usage: $0 <hostname>"
+    echo -e "Example: $0 nixos-01"
+    echo -e "\nAvailable configurations:"
+    ls -1 "$REPO_ROOT/hosts/" 2>/dev/null | grep -v '^\..*$' || echo "No configurations found in hosts/ directory"
+}
+
+# Parse command line arguments
+HOSTNAME=""
+
+# Check for --help or -h
+for arg in "$@"; do
+    if [[ "$arg" == "--help" || "$arg" == "-h" ]]; then
+        show_help
+        exit 0
+    fi
+done
+
+# Get hostname from arguments
+if [ $# -ge 1 ]; then
+    HOSTNAME="$1"
+else
+    echo -e "${RED}Error: No hostname provided${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Change to the repository root
+cd "$REPO_ROOT" || {
+    echo -e "${RED}Error: Could not change to repository root${NC}" >&2
+    exit 1
+}
+
+# Check if the host directory exists
+if [ ! -d "hosts/$HOSTNAME" ]; then
+    echo -e "${RED}Error: No configuration found for host '$HOSTNAME'${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Run the build
+echo -e "${GREEN}Building configuration for '$HOSTNAME'...${NC}"
+echo -e "${YELLOW}Running: nix build .#nixosConfigurations.${HOSTNAME}.config.system.build.toplevel${NC}"
+
+if nix build ".#nixosConfigurations.${HOSTNAME}.config.system.build.toplevel" --show-trace; then
+    echo -e "\n${GREEN}✅ Successfully built configuration for '$HOSTNAME'${NC}"
+    echo -e "${YELLOW}The built system configuration is available in the 'result' symlink.${NC}"
+    echo -e "${YELLOW}To activate this configuration on the target system, use 'nixos-rebuild switch --flake .#$HOSTNAME'${NC}"
+else
+    echo -e "\n${RED}❌ Failed to build configuration for '$HOSTNAME'${NC}" >&2
+    exit 1
+fi

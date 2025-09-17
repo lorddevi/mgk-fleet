@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+
+# explore-config - Explore NixOS configurations for different hosts
+# Usage: ./bin/explore-config <hostname> [option_path]
+
+set -euo pipefail
+
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+TEMP_FILE=$(mktemp)
+trap 'rm -f "$TEMP_FILE"' EXIT
+
+# Colors for output
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+GREEN='\033[0;32m'
+NC='\033[0m' # No Color
+
+# Function to display help
+show_help() {
+    echo -e "Usage: $0 <hostname> [option_path]"
+    echo -e "Example: $0 nixos-01"
+    echo -e "Example: $0 nixos-01 networking.hostName"
+    echo -e "\nAvailable options:"
+    echo -e "  --show-warnings   Display Nix evaluation warnings (hidden by default)"
+    echo -e "  --help            Show this help message"
+    echo -e "\nAvailable configurations:"
+    ls -1 "$REPO_ROOT/hosts/" 2>/dev/null | grep -v '^\..*$' || echo "No configurations found in hosts/ directory"
+}
+
+# Parse command line arguments
+SHOW_WARNINGS=false
+HOSTNAME=""
+OPTION_PATH=""
+
+# First, check for --help or -h
+for arg in "$@"; do
+    if [[ "$arg" == "--help" || "$arg" == "-h" ]]; then
+        show_help
+        exit 0
+    fi
+    if [[ "$arg" == "--show-warnings" ]]; then
+        SHOW_WARNINGS=true
+    fi
+done
+
+# Now process arguments
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --show-warnings)
+            # Already handled above
+            shift
+            ;;
+        --help|-h)
+            # Already handled above
+            shift
+            ;;
+        -*)
+            echo -e "${RED}Error: Unknown option $1${NC}" >&2
+            show_help
+            exit 1
+            ;;
+        *)
+            POSITIONAL+=("$1")
+            shift
+            ;;
+    esac
+done
+
+# Set positional parameters back to their original state
+set -- "${POSITIONAL[@]}"
+
+# Now process positional parameters
+if [ $# -ge 1 ]; then
+    HOSTNAME="$1"
+    shift
+    if [ $# -ge 1 ]; then
+        OPTION_PATH="$1"
+        shift
+        # If there are more arguments, append them to OPTION_PATH with dots
+        while [ $# -gt 0 ]; do
+            OPTION_PATH="${OPTION_PATH}.$1"
+            shift
+        done
+    fi
+else
+    echo -e "${RED}Error: No hostname provided${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Check if a hostname was provided
+if [ -z "${HOSTNAME:-}" ]; then
+    echo -e "${RED}Error: No hostname provided${NC}"
+    show_help
+    exit 1
+fi
+
+# Change to the repository root
+cd "$REPO_ROOT" || {
+    echo -e "${RED}Error: Could not change to repository root${NC}" >&2
+    exit 1
+}
+
+# Check if the host directory exists
+if [ ! -d "hosts/$HOSTNAME" ]; then
+    echo -e "${RED}Error: No configuration found for host '$HOSTNAME'${NC}" >&2
+    show_help
+    exit 1
+fi
+
+# Function to run nix eval with proper error handling and formatting
+run_nix_eval() {
+    local nix_expr="$1"
+    local output
+    local exit_code
+    
+    # Run the command and capture output and exit status
+    if $SHOW_WARNINGS; then
+        # Show warnings if requested
+        output=$(nix eval --json "$nix_expr" --show-trace 2>&1)
+        exit_code=$?
+    else
+        # By default, separate warnings from output
+        output=$(nix eval --json "$nix_expr" --show-trace 2> >(grep -v '^warning:' >&2))
+        exit_code=$?
+    fi
+    
+    if [ $exit_code -ne 0 ]; then
+        echo -e "${RED}Error evaluating Nix expression:${NC}" >&2
+        echo "$output" >&2
+        return 1
+    fi
+    
+    # Try to pretty-print with jq if available
+    if command -v jq >/dev/null 2>&1; then
+        echo "$output" | jq . 2>/dev/null || echo "$output"
+    else
+        echo "$output"
+        echo -e "\n${YELLOW}Note: Install 'jq' for better formatted output${NC}" >&2
+    fi
+    
+    return 0
+}
+
+# Build the evaluation command
+if [ -z "${OPTION_PATH:-}" ]; then
+    # Show entire config if no specific option is requested
+    echo -e "${GREEN}Evaluating configuration for '$HOSTNAME'...${NC} (this may take a moment)"
+    echo -e "${YELLOW}Note: Warnings are hidden by default. Use --show-warnings to see them.${NC}"
+    echo -e "${YELLOW}Tip: To explore specific options, try: $0 $HOSTNAME <option_path>${NC}"
+    
+    # First show a summary of important settings
+    echo -e "\n${GREEN}=== Important Configuration Summary ===${NC}"
+    for setting in "networking.hostName" "system.stateVersion" "users.users" "environment.systemPackages"; do
+        echo -e "\n${YELLOW}$setting:${NC}"
+        nix eval ".#nixosConfigurations.$HOSTNAME.config.$setting" 2>/dev/null || echo "  (not set or not accessible)" | sed 's/^/  /'
+    done
+    
+    echo -e "\n${GREEN}=== Full Configuration (abbreviated) ===${NC}"
+    echo -e "${YELLOW}Note: Showing only top-level attributes. Use --show-warnings to see all warnings.${NC}"
+    
+    # Show top-level configuration attributes
+    run_nix_eval ".#nixosConfigurations.$HOSTNAME.config" | head -n 20
+    echo -e "\n${YELLOW}... (output truncated, use a specific option path to see more)${NC}"
+else
+    # Show specific option if requested
+    echo -e "${GREEN}Evaluating option '$OPTION_PATH' for '$HOSTNAME'...${NC}"
+    if ! run_nix_eval ".#nixosConfigurations.$HOSTNAME.config.$OPTION_PATH"; then
+        echo -e "${RED}Error: Failed to evaluate option '$OPTION_PATH' for '$HOSTNAME'${NC}" >&2
+        exit 1
+    fi
+fi
