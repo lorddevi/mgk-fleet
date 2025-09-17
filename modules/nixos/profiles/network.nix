@@ -43,19 +43,31 @@
     networking.networkmanager = {
       enable = true;
       
-      # Configure the connection
-      ethernet.${config.mgk.networking.interface} = {
-        matchConfig.Name = config.mgk.networking.interface;
-        connectionConfig = {
-          type = "802-3-ethernet";
-          interface-name = config.mgk.networking.interface;
-        };
-        address = "${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet}";
-        gateway = [ config.mgk.networking.gateway ];
-        dns = config.mgk.networking.dns;
-        networkConfig = {
-          ipv4.method = "manual";
-          ipv6.method = "ignore";
+      # Configure the connection using ensureProfiles
+      ensureProfiles = {
+        environment.etc = {
+          "NetworkManager/system-connections/LAN.nmconnection" = {
+            text = ''
+              [connection]
+              id=LAN
+              type=ethernet
+              interface-name=${config.mgk.networking.interface}
+              uuid=${builtins.substring 0 8 (builtins.hashString "md5" "LAN-${config.mgk.networking.interface}")}
+              
+              [ethernet]
+              
+              [ipv4]
+              method=manual
+              address1=${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet},${config.mgk.networking.gateway}
+              dns=${lib.concatStringsSep ";" config.mgk.networking.dns};
+              
+              [ipv6]
+              method=disabled
+            '';
+            mode = "0600";
+            user = "root";
+            group = "root";
+          };
         };
       };
       
