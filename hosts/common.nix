@@ -48,11 +48,8 @@
   ];
 
   # --- Network ---
-  # Prevent NetworkManager from creating default connections for ethernet interfaces
-  networking.networkmanager.unmanaged = [
-    "interface-name:en*"     # Matches enp*, eno*, ens*, etc.
-    "interface-name:eth*"    # Matches eth0, eth1, etc.
-  ];
+  # Network configuration is handled in the network.nix profile
+  # and in individual host configurations
 
   # --- Nix Settings ---
   # Note: hostId is configured per-host in each host's default.nix

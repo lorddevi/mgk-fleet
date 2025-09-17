@@ -35,22 +35,38 @@
   # --- Configure the System ---
   # This part reads the values from the options above to build the config.
   config = {
-    # Enable NetworkManager.
-    networking.networkmanager.enable = true;
-
-    # Define a declarative connection profile for the primary LAN interface.
-    networking.networkmanager.ensureProfiles.profiles = {
-      "LAN" = {
-        connection.id = "LAN";
-        connection.type = "ethernet";
-        connection.interface-name = config.mgk.networking.interface;
-        ipv4 = {
-          method = "manual";
-          addresses = "${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet}";
-          gateway = config.mgk.networking.gateway;
-          dns = lib.concatStringsSep ";" config.mgk.networking.dns;
+    # Enable NetworkManager with our custom configuration
+    networking.networkmanager = {
+      enable = true;
+      
+      # Ensure our connection is the only one for this interface
+      ensureProfiles = {
+        environment.etc = {
+          "NetworkManager/system-connections/LAN.nmconnection" = {
+            text = ''
+              [connection]
+              id=LAN
+              type=ethernet
+              interface-name=${config.mgk.networking.interface}
+              uuid=${builtins.substring 0 8 (builtins.hashString "md5" "LAN-${config.mgk.networking.interface}")}
+              
+              [ethernet]
+              
+              [ipv4]
+              method=manual
+              address1=${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet},${config.mgk.networking.gateway}
+              dns=${lib.concatStringsSep ";" config.mgk.networking.dns};
+              
+              [ipv6]
+              method=disabled
+            '';
+            mode = "0600";
+          };
         };
       };
+      
+      # Unmanage the interface to prevent NetworkManager from creating a default connection
+      unmanaged = [ "interface-name:${config.mgk.networking.interface}" ];
     };
 
     
