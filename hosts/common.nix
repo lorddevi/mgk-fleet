@@ -30,6 +30,7 @@
     description = "Lord Devi";
     # Add user to wheel for sudo and networkmanager to manage networking.
     extraGroups = [ "wheel" "networkmanager" ];
+    hashedPassword = "$6$eGg8DJw.xQmJkCIj$ctKcnEL7HoTr3J//MzODAM2vQEIqHHdxMH1tWyiCBryY/jjdgjVIlcU/KSAPlYQJkxprpNprmXlOXabBS/z4i/";
   };
 
   # --- Shells & Core Packages ---
