@@ -2,7 +2,7 @@
 #
 # Enables and configures NetworkManager with a declarative static IP profile.
 
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   # --- Define Custom Options ---
