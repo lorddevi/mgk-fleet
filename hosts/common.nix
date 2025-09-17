@@ -48,10 +48,8 @@
   ];
 
   # --- Nix Settings ---
-  # This is required for ZFS so that the host can be uniquely identified.
-  # It must be a unique 4-byte hexadecimal string, and should not be the
-  # same between different hosts.
-  networking.hostId = "deadbeef";
+  # Note: hostId is configured per-host in each host's default.nix
+  # to ensure uniqueness across the fleet
 
   # Enable flakes and the new nix command on the deployed systems.
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
