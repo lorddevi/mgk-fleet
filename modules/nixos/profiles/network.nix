@@ -39,34 +39,34 @@
     networking.networkmanager = {
       enable = true;
       
-      # Ensure our connection is the only one for this interface
-      ensureProfiles = {
-        environment.etc = {
-          "NetworkManager/system-connections/LAN.nmconnection" = {
-            text = ''
-              [connection]
-              id=LAN
-              type=ethernet
-              interface-name=${config.mgk.networking.interface}
-              uuid=${builtins.substring 0 8 (builtins.hashString "md5" "LAN-${config.mgk.networking.interface}")}
-              
-              [ethernet]
-              
-              [ipv4]
-              method=manual
-              address1=${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet},${config.mgk.networking.gateway}
-              dns=${lib.concatStringsSep ";" config.mgk.networking.dns};
-              
-              [ipv6]
-              method=disabled
-            '';
-            mode = "0600";
-          };
-        };
-      };
-      
       # Unmanage the interface to prevent NetworkManager from creating a default connection
       unmanaged = [ "interface-name:${config.mgk.networking.interface}" ];
+    };
+    
+    # Create the connection file directly using environment.etc
+    environment.etc = {
+      "NetworkManager/system-connections/LAN.nmconnection" = {
+        text = ''
+          [connection]
+          id=LAN
+          type=ethernet
+          interface-name=${config.mgk.networking.interface}
+          uuid=${builtins.substring 0 8 (builtins.hashString "md5" "LAN-${config.mgk.networking.interface}")}
+          
+          [ethernet]
+          
+          [ipv4]
+          method=manual
+          address1=${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet},${config.mgk.networking.gateway}
+          dns=${lib.concatStringsSep ";" config.mgk.networking.dns};
+          
+          [ipv6]
+          method=disabled
+        '';
+        mode = "0600";
+        user = "root";
+        group = "root";
+      };
     };
 
     
