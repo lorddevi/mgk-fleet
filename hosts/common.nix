@@ -33,6 +33,10 @@
     hashedPassword = "$6$eGg8DJw.xQmJkCIj$ctKcnEL7HoTr3J//MzODAM2vQEIqHHdxMH1tWyiCBryY/jjdgjVIlcU/KSAPlYQJkxprpNprmXlOXabBS/z4i/";
   };
 
+ users.users.root = {
+    hashedPassword = "$6$eGg8DJw.xQmJkCIj$ctKcnEL7HoTr3J//MzODAM2vQEIqHHdxMH1tWyiCBryY/jjdgjVIlcU/KSAPlYQJkxprpNprmXlOXabBS/z4i/";
+}; 
+
   # --- Shells & Core Packages ---
   # Set bash as the default shell for new users.
   users.defaultUserShell = pkgs.bash;
