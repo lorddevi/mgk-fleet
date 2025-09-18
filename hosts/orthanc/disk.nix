@@ -16,16 +16,21 @@
         content = {
           type = "gpt";
           partitions = {
-            # This partition is a component of the 'boot' mdadm array
-            boot = {
+            # BIOS boot partition for GRUB compatibility
+            bios = {
+              size = "1M";
+              type = "EF02";
+            };
+            # EFI partition, component of the 'boot' mdadm array
+            esp = {
               size = "512M";
               type = "EF00";
               content = {
-                type = "mdadm";
+                type = "mdraid";
                 name = "boot";
               };
             };
-            # This partition is a component of the ZFS pool
+            # ZFS partition for the root pool
             zfs = {
               size = "100%";
               content = {
@@ -42,16 +47,21 @@
         content = {
           type = "gpt";
           partitions = {
-            # This partition is also a component of the 'boot' mdadm array
-            boot = {
+            # BIOS boot partition for GRUB compatibility
+            bios = {
+              size = "1M";
+              type = "EF02";
+            };
+            # EFI partition, component of the 'boot' mdadm array
+            esp = {
               size = "512M";
               type = "EF00";
               content = {
-                type = "mdadm";
+                type = "mdraid";
                 name = "boot";
               };
             };
-            # This partition is also a component of the ZFS pool
+            # ZFS partition for the root pool
             zfs = {
               size = "100%";
               content = {
