@@ -41,6 +41,8 @@
   # Set bash as the default shell for new users.
   users.defaultUserShell = pkgs.bash;
 
+  boot.loader.grub.useOSProber = false;
+
   # Install some essential packages system-wide.
   environment.systemPackages = with pkgs; [
     vim
