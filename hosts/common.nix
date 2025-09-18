@@ -54,8 +54,10 @@
   # and in individual host configurations
 
   # --- System Monitoring ---
-  # Provide a default email address for mdadm RAID alerts.
-  hardware.mdadm.mailaddr = "lord@mgk.one";
+  # Set the MAILADDR environment variable for the mdadm monitoring daemon.
+  environment.variables = {
+    MAILADDR = "lord@mgk.one";
+  };
 
   # --- Nix Settings ---
   # Note: hostId is configured per-host in each host's default.nix
