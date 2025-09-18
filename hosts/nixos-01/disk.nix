@@ -1,55 +1,36 @@
 {
-  disko.devices = {
-    disk = {
-      main = {
-        type = "disk";
-        device = "/dev/sda";
-        content = {
-          type = "gpt";
-          partitions = {
-            boot = {
-              size = "512M";
-              type = "EF00";
-              content = {
-                type = "filesystem";
-                format = "vfat";
-                mountpoint = "/boot";
-              };
+  config, ...
+}:
+{
+  # Enable the standard root pool, using the default "stripe" mode.
+  mgk.zfs.rootPool.enable = true;
+
+  # Define the physical disk for the pool.
+  disko.devices.disk = {
+    main = {
+      type = "disk";
+      device = "/dev/sda";
+      content = {
+        type = "gpt";
+        partitions = {
+          boot = {
+            size = "512M";
+            type = "EF00";
+            content = {
+              type = "filesystem";
+              format = "vfat";
+              mountpoint = "/boot";
             };
-            zfs = {
-              size = "100%";
-              content = {
-                type = "zfs";
-                pool = "nixos-01";
-              };
+          };
+          zfs = {
+            size = "100%";
+            content = {
+              type = "zfs";
+              # The pool name is now derived automatically from the hostname
+              pool = config.networking.hostName;
             };
           };
         };
-      };
-    };
-    zpool = {
-      "nixos-01" = {
-        type = "zpool";
-
-        # Pool-level properties (for zpool create)
-        options = {
-          ashift = "12";
-          autotrim = "on";
-        };
-
-        # Inheritable dataset properties for the root dataset and its children
-        rootFsOptions = {
-          acltype = "posix";
-          compression = "zstd";
-          dnodesize = "auto";
-          normalization = "formD";
-          relatime = "on";
-          xattr = "sa";
-          "com.sun:auto-snapshot" = "false";
-        };
-        datasets = 
-          (import ../../modules/nixos/profiles/zfs-layout-system.nix) //
-          (import ../../modules/nixos/profiles/zfs-layout-persist.nix);
       };
     };
   };

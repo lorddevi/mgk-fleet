@@ -16,6 +16,7 @@
     # Import shared profiles.
     ../../modules/nixos/profiles/ssh.nix
     ../../modules/nixos/profiles/network.nix
+    ../../modules/nixos/profiles/zfs-root-pool.nix
   ];
 
   # --- Host-specific Networking ---
