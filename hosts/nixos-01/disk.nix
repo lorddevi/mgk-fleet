@@ -30,8 +30,21 @@
     zpool = {
       "nixos-01" = {
         type = "zpool";
+
+        # Pool-level properties (for zpool create)
+        options = {
+          ashift = "12";
+          autotrim = "on";
+        };
+
+        # Inheritable dataset properties for the root dataset and its children
         rootFsOptions = {
+          acltype = "posix";
           compression = "zstd";
+          dnodesize = "auto";
+          normalization = "formD";
+          relatime = "on";
+          xattr = "sa";
           "com.sun:auto-snapshot" = "false";
         };
         datasets = {
@@ -44,16 +57,6 @@
           "local/var/lib" = { type = "zfs_fs"; mountpoint = "/var/lib"; };
           "persist/home"      = { type = "zfs_fs"; mountpoint = null; };
           "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
-          "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
-          "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
-          "system/blank" = { type = "zfs_fs"; mountpoint = null; };
-          "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
-        };
-      };
-    };
-  };
-}
-      "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
           "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
           "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
           "system/blank" = { type = "zfs_fs"; mountpoint = null; };
