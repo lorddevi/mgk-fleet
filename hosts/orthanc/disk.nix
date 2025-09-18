@@ -58,7 +58,7 @@
           "system"  = { type = "zfs_fs"; mountpoint = null; };
           "local/nix"     = { type = "zfs_fs"; mountpoint = "/nix"; };
           "local/var"     = { type = "zfs_fs"; mountpoint = null; };
-          "local/var/log" = { type = "zfs_fs"; mountpoint = "/var/log"; };
+          "local/var/log" = { type = "zfs_fs"; mountpoint = "/var/log"; options = { "acltype" = "posix"; }; };
           "local/var/lib" = { type = "zfs_fs"; mountpoint = "/var/lib"; };
           "persist/home"      = { type = "zfs_fs"; mountpoint = null; };
           "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
