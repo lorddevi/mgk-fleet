@@ -48,8 +48,21 @@
       "orthanc" = {
         type = "zpool";
         mode = "mirror";
+
+        # Pool-level properties (for zpool create)
+        options = {
+          ashift = "12";
+          autotrim = "on";
+        };
+
+        # Inheritable dataset properties for the root dataset and its children
         rootFsOptions = {
+          acltype = "posix";
           compression = "zstd";
+          dnodesize = "auto";
+          normalization = "formD";
+          relatime = "on";
+          xattr = "sa";
           "com.sun:auto-snapshot" = "false";
         };
         datasets = {
