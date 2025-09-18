@@ -65,9 +65,8 @@
       '';
     };
 
-    # Set system-wide DNS and gateway. NetworkManager will use the profile's
-    # settings, but this is good practice for consistency.
-    networking.defaultGateway = config.mgk.networking.gateway;
+    # Set system-wide DNS. NetworkManager will also set DNS from the profile,
+    # but this provides a consistent /etc/resolv.conf.
     networking.nameservers = config.mgk.networking.dns;
   };
 }
