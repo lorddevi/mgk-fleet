@@ -34,60 +34,40 @@
 
   # --- Configure the System ---
   config = {
-    # Use NetworkManager for all networking
-    networking.networkmanager = {
-      enable = true;
-      # Don't manage the interface directly, we'll do that with the connection
-      unmanaged = [ "interface-name:${config.mgk.networking.interface}" ];
+    # Use NetworkManager for all networking.
+    networking.networkmanager.enable = true;
+
+    # Disable other network management tools to ensure NetworkManager is in control.
+    networking.useDHCP = lib.mkForce false;
+    networking.useNetworkd = lib.mkForce false;
+    systemd.network.enable = lib.mkForce false;
+
+    # Declaratively create a connection profile by writing the keyfile directly.
+    # This is the most compatible method and does not depend on specific
+    # NixOS NetworkManager options, which seem to be missing or changed in your revision.
+    environment.etc."NetworkManager/system-connections/LAN.nmconnection" = {
+      # This ensures the file has the correct permissions (readable only by root)
+      mode = "0600";
+      text = ''
+        [connection]
+        id=LAN
+        type=ethernet
+        interface-name=${config.mgk.networking.interface}
+        autoconnect=true
+
+        [ipv4]
+        method=manual
+        address1=${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet},${config.mgk.networking.gateway}
+        dns=${lib.concatStringsSep ";" config.mgk.networking.dns}
+
+        [ipv6]
+        method=disabled
+      '';
     };
-    
-    # Disable other network management
-    networking.useNetworkd = false;
-    systemd.network.enable = false;
-    networking.useDHCP = false;
-    
-    # Configure the network interface with static IP
-    networking.interfaces.${config.mgk.networking.interface} = {
-      useDHCP = false;
-      ipv4.addresses = [{
-        address = config.mgk.networking.ipAddress;
-        prefixLength = config.mgk.networking.subnet;
-      }];
-      ipv4.routes = [{
-        address = "0.0.0.0";
-        prefixLength = 0;
-        via = config.mgk.networking.gateway;
-      }];
-    };
-    
-    # Set the default gateway and DNS
+
+    # Set system-wide DNS and gateway. NetworkManager will use the profile's
+    # settings, but this is good practice for consistency.
     networking.defaultGateway = config.mgk.networking.gateway;
     networking.nameservers = config.mgk.networking.dns;
-    
-    # Create a NetworkManager connection profile
-    systemd.services.networkmanager-connection = {
-      description = "Create NetworkManager connection for ${config.mgk.networking.interface}";
-      wantedBy = [ "network.target" ];
-      after = [ "NetworkManager.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = ''
-          ${pkgs.networkmanager}/bin/nmcli connection add \
-            type ethernet \
-            con-name "LAN" \
-            ifname ${config.mgk.networking.interface} \
-            ipv4.method manual \
-            ipv4.addresses ${config.mgk.networking.ipAddress}/${toString config.mgk.networking.subnet} \
-            ipv4.gateway ${config.mgk.networking.gateway} \
-            ipv4.dns "${lib.concatStringsSep ";" config.mgk.networking.dns}" \
-            ipv6.method disabled \
-            connection.autoconnect yes
-        '';
-        ExecStop = ''
-          ${pkgs.networkmanager}/bin/nmcli connection delete "LAN" || true
-        '';
-      };
-    };
   };
 }
