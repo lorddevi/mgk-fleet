@@ -53,6 +53,10 @@
   # Network configuration is handled in the network.nix profile
   # and in individual host configurations
 
+  # --- System Monitoring ---
+  # Provide a default email address for mdadm RAID alerts.
+  hardware.mdadm.mailaddr = "lord@mgk.one";
+
   # --- Nix Settings ---
   # Note: hostId is configured per-host in each host's default.nix
   # to ensure uniqueness across the fleet
