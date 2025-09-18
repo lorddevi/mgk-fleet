@@ -32,10 +32,6 @@
         content = {
           type = "gpt";
           partitions = {
-            boot = {
-              size = "512M";
-              type = "EF00";
-            };
             zfs = { 
               size = "100%";
               content = { 
