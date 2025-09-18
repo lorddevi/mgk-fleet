@@ -53,12 +53,6 @@
   # Network configuration is handled in the network.nix profile
   # and in individual host configurations
 
-  # --- System Monitoring ---
-  # Set the MAILADDR environment variable for the mdadm monitoring daemon.
-  environment.variables = {
-    MAILADDR = "lord@mgk.one";
-  };
-
   # --- Nix Settings ---
   # Note: hostId is configured per-host in each host's default.nix
   # to ensure uniqueness across the fleet
