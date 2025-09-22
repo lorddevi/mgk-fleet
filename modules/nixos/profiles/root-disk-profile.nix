@@ -18,58 +18,66 @@
     devices = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       description = "A list of disk devices to use for the layout (one for 'single', two for 'mirror').";
-      # Add an assertion to ensure the correct number of devices is provided.
-      check = x: (
-        if config.mgk.disks.layout.type == "single" then (lib.length x) == 1
-        else if config.mgk.disks.layout.type == "mirror" then (lib.length x) == 2
-        else true
-      );
-      checkMsg = "Incorrect number of devices provided for the selected layout type.";
     };
   };
 
   config = lib.mkIf config.mgk.disks.layout.enable {
 
-    # This section replaces the zfs-root-pool.nix module
-    disko.devices.zpool."${config.networking.hostName}" = {
-      type = "zpool";
-      mode = lib.mkIf (config.mgk.disks.layout.type != "single") config.mgk.disks.layout.type;
+    # Assert that the correct number of devices is provided for the chosen layout.
+    assertions = [
+      {
+        assertion = (
+          (config.mgk.disks.layout.type == "single" && (lib.length config.mgk.disks.layout.devices) == 1) ||
+          (config.mgk.disks.layout.type == "mirror" && (lib.length config.mgk.disks.layout.devices) == 2)
+        );
+        message = "mgk.disks.layout: You must provide 1 device for type 'single' or 2 devices for type 'mirror'.";
+      }
+    ];
 
-      options = {
-        ashift = "12";
-        autotrim = "on";
-      };
-
-      rootFsOptions = {
-        acltype = "posix";
-        compression = "zstd";
-        dnodesize = "auto";
-        normalization = "formD";
-        relatime = "on";
-        xattr = "sa";
-        "com.sun:auto-snapshot" = "false";
-      };
-
-      # This section replaces the zfs-layout-*.nix files
-      datasets = {
-        "local"   = { type = "zfs_fs"; mountpoint = null; };
-        "persist" = { type = "zfs_fs"; mountpoint = null; };
-        "system"  = { type = "zfs_fs"; mountpoint = null; };
-        "local/nix"     = { type = "zfs_fs"; mountpoint = "/nix"; };
-        "local/var"     = { type = "zfs_fs"; mountpoint = null; };
-        "local/var/log" = { type = "zfs_fs"; mountpoint = "/var/log"; };
-        "local/var/lib" = { type = "zfs_fs"; mountpoint = "/var/lib"; };
-        "persist/home"      = { type = "zfs_fs"; mountpoint = null; };
-        "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
-        "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
-        "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
-        "system/blank" = { type = "zfs_fs"; mountpoint = null; };
-        "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
-      };
-    };
-
-    # This section generates the appropriate disk layouts
+    # Create a single, unified disko.devices configuration by merging all parts.
     disko.devices = (lib.mkMerge [
+
+      # Part 1: The ZFS Pool definition
+      {
+        zpool."${config.networking.hostName}" = {
+          type = "zpool";
+          mode = lib.mkIf (config.mgk.disks.layout.type != "single") config.mgk.disks.layout.type;
+
+          options = {
+            ashift = "12";
+            autotrim = "on";
+          };
+
+          rootFsOptions = {
+            acltype = "posix";
+            compression = "zstd";
+            dnodesize = "auto";
+            normalization = "formD";
+            relatime = "on";
+            xattr = "sa";
+            "com.sun:auto-snapshot" = "false";
+          };
+
+          datasets = {
+            "local"   = { type = "zfs_fs"; mountpoint = null; };
+            "persist" = { type = "zfs_fs"; mountpoint = null; };
+            "system"  = { type = "zfs_fs"; mountpoint = null; };
+            "local/nix"     = { type = "zfs_fs"; mountpoint = "/nix"; };
+            "local/var"     = { type = "zfs_fs"; mountpoint = null; };
+            "local/var/log" = { type = "zfs_fs"; mountpoint = "/var/log"; };
+            "local/var/lib" = { type = "zfs_fs"; mountpoint = "/var/lib"; };
+            "persist/home"      = { type = "zfs_fs"; mountpoint = null; };
+            "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
+            "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
+            "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
+            "system/blank" = { type = "zfs_fs"; mountpoint = null; };
+            "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
+          };
+        };
+      }
+
+      # Part 2: The physical disk layouts
+
       # Single-disk layout
       (lib.mkIf (config.mgk.disks.layout.type == "single") {
         disk.main = {
