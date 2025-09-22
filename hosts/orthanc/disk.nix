@@ -6,5 +6,6 @@
     enable = true;
     type = "mirror";
     devices = [ "/dev/nvme0n1" "/dev/nvme1n1" ];
+    reservedSpace = "400G";
   };
 }

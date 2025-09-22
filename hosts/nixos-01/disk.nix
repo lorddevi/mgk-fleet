@@ -6,5 +6,6 @@
     enable = true;
     type = "single";
     devices = [ "/dev/sda" ];
+    reservedSpace = "6G";
   };
 }

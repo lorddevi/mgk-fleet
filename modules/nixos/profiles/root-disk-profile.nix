@@ -19,6 +19,12 @@
       type = lib.types.listOf lib.types.str;
       description = "A list of disk devices to use for the layout (one for 'single', two for 'mirror').";
     };
+
+    reservedSpace = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "The amount of space to reserve to prevent ZFS performance degradation (e.g., \"20G\"). If null, no reservation is made.";
+    };
   };
 
   config = lib.mkIf config.mgk.disks.layout.enable {
@@ -37,7 +43,7 @@
     # Create a single, unified disko.devices configuration by merging all parts.
     disko.devices = (lib.mkMerge [
 
-      # Part 1: The ZFS Pool definition
+      # Part 1: The ZFS Pool definition (common to all layouts)
       {
         zpool."${config.networking.hostName}" = {
           type = "zpool";
@@ -72,11 +78,18 @@
             "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
             "system/blank" = { type = "zfs_fs"; mountpoint = null; };
             "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
+            "reserved" = lib.mkIf (config.mgk.disks.layout.reservedSpace != null) {
+              type = "zfs_fs";
+              options = {
+                mountpoint = "none";
+                refreservation = config.mgk.disks.layout.reservedSpace;
+              };
+            };
           };
         };
       }
 
-      # Part 2: The physical disk layouts
+      # Part 2: The physical disk layouts (conditional)
 
       # Single-disk layout
       (lib.mkIf (config.mgk.disks.layout.type == "single") {
