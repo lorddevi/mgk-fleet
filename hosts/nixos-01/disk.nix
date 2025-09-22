@@ -1,37 +1,10 @@
 {
-  config, ...
-}:
-{
-  # Enable the standard root pool, using the default "stripe" mode.
-  mgk.zfs.rootPool.enable = true;
+  # This file now only needs to declare which disks to use and which layout type to apply.
+  # The new root-disk-profile.nix module handles all the complex configuration.
 
-  # Define the physical disk for the pool.
-  disko.devices.disk = {
-    main = {
-      type = "disk";
-      device = "/dev/sda";
-      content = {
-        type = "gpt";
-        partitions = {
-          boot = {
-            size = "512M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
-            };
-          };
-          zfs = {
-            size = "100%";
-            content = {
-              type = "zfs";
-              # The pool name is now derived automatically from the hostname
-              pool = config.networking.hostName;
-            };
-          };
-        };
-      };
-    };
+  mgk.disks.layout = {
+    enable = true;
+    type = "single";
+    devices = [ "/dev/sda" ];
   };
 }
