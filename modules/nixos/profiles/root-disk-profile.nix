@@ -29,6 +29,14 @@
 
   config = lib.mkIf config.mgk.disks.layout.enable {
 
+    # Configure ZFS auto-scrubbing, explicitly setting all parameters.
+    services.zfs.autoScrub = {
+      enable = true;
+      interval = "weekly";
+      pools = [ config.networking.hostName ];
+    };
+
+
     # Assert that the correct number of devices is provided for the chosen layout.
     assertions = [
       {
@@ -55,6 +63,7 @@
           };
 
           rootFsOptions = {
+            mountpoint = "none";
             acltype = "posix";
             compression = "zstd";
             dnodesize = "auto";
@@ -65,19 +74,23 @@
           };
 
           datasets = {
-            "local"   = { type = "zfs_fs"; mountpoint = null; };
-            "persist" = { type = "zfs_fs"; mountpoint = null; };
-            "system"  = { type = "zfs_fs"; mountpoint = null; };
+            "local"   = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "persist" = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "system"  = { type = "zfs_fs"; options.mountpoint = "none"; };
+
             "local/nix"     = { type = "zfs_fs"; mountpoint = "/nix"; };
-            "local/var"     = { type = "zfs_fs"; mountpoint = null; };
-            "local/var/log" = { type = "zfs_fs"; mountpoint = "/var/log"; };
-            "local/var/lib" = { type = "zfs_fs"; mountpoint = "/var/lib"; };
-            "persist/home"      = { type = "zfs_fs"; mountpoint = null; };
+
+            "persist/var"       = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "persist/var/db"    = { type = "zfs_fs"; mountpoint = "/var/db"; };
+            "persist/var/log"   = { type = "zfs_fs"; mountpoint = "/var/log"; };
+            "persist/home"      = { type = "zfs_fs"; options.mountpoint = "none"; };
             "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
             "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
             "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
-            "system/blank" = { type = "zfs_fs"; mountpoint = null; };
+
+            "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
+
             "reserved" = lib.mkIf (config.mgk.disks.layout.reservedSpace != null) {
               type = "zfs_fs";
               options = {
