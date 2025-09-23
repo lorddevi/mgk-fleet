@@ -21,9 +21,6 @@
   ];
 
   # --- Host-specific Networking ---
-  # Generate a deterministic hostId based on the hostname
-  networking.hostId = builtins.substring 0 8 (builtins.hashString "md5" config.networking.hostName);
-
   # Provide the specific values for the network profile module.
   mgk.networking = {
     interface = "enp0s3";

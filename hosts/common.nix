@@ -3,7 +3,7 @@
 # This file contains settings that are shared across ALL hosts in the fleet.
 # It's imported by each host's default.nix.
 
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 {
   # --- Localization ---
@@ -25,6 +25,13 @@
   };
 
   # --- Users ---
+
+  # --- System Identity ---
+  # Generate deterministic, unique IDs for the host based on its hostname.
+  networking.hostId = lib.substring 0 8 (builtins.hashString "md5" config.networking.hostName);
+  environment.etc."machine-id".text =
+    lib.substring 0 32 (builtins.hashString "sha256" config.networking.hostName);
+
   users.users.ld = {
     isNormalUser = true;
     description = "Lord Devi";
