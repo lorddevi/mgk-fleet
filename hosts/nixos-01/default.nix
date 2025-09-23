@@ -17,6 +17,7 @@
     ../../modules/nixos/profiles/ssh.nix
     ../../modules/nixos/profiles/network.nix
     ../../modules/nixos/profiles/root-disk-profile.nix
+    ../../modules/nixos/profiles/persistence.nix
   ];
 
   # --- Host-specific Networking ---

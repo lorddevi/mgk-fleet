@@ -73,24 +73,28 @@
             "com.sun:auto-snapshot" = "false";
           };
 
+          # STAGE 1: New dataset layout inspired by grahamc.com
           datasets = {
-            "local"   = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "persist" = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "system"  = { type = "zfs_fs"; options.mountpoint = "none"; };
+            # Parent datasets
+            "local"  = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe"   = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "system" = { type = "zfs_fs"; options.mountpoint = "none"; };
 
-            "local/nix"     = { type = "zfs_fs"; mountpoint = "/nix"; };
+            # Non-persistent OS data
+            "local/nix" = { type = "zfs_fs"; mountpoint = "/nix"; };
 
-            "persist/var"       = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "persist/var/db"    = { type = "zfs_fs"; mountpoint = "/var/db"; };
-            "persist/var/log"   = { type = "zfs_fs"; mountpoint = "/var/log"; };
-            "persist/home"      = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "persist/home/root" = { type = "zfs_fs"; mountpoint = "/root"; };
-            "persist/home/ld"   = { type = "zfs_fs"; mountpoint = "/home/ld"; };
-            "persist/safe"      = { type = "zfs_fs"; mountpoint = "/safe"; };
+            # Persistent data (user and system)
+            "safe/persist"      = { type = "zfs_fs"; mountpoint = "/persist"; };
+            "safe/user"         = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe/user/home"    = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe/user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
+            "safe/user/root"    = { type = "zfs_fs"; mountpoint = "/root"; }; # Corrected path
 
+            # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "system/root"  = { type = "zfs_fs"; mountpoint = "/"; };
+            "system/root"  = { type = "zfs_fs"; mountpoint = "/"; }; # Kept at / for Stage 1 testing
 
+            # Reservation dataset
             "reserved" = lib.mkIf (config.mgk.disks.layout.reservedSpace != null) {
               type = "zfs_fs";
               options = {
