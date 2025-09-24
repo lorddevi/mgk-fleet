@@ -51,13 +51,6 @@
   # are derived. It's required and should be updated periodically.
   system.stateVersion = "24.05";
 
-  # Configure ZFS auto-scrubbing for this host's root pool.
-  services.zfs.autoScrub = {
-    enable = true;
-    interval = "weekly";
-    pools = [ config.networking.hostName ];
-  };
-
   # Set the machine-id from a local file.
   environment.etc."machine-id".text = builtins.readFile ./machine-id;
 }
