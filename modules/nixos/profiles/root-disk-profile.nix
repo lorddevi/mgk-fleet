@@ -95,6 +95,11 @@
             "safe/etc/NetworkManager"                  = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/etc/NetworkManager/system-connections" = { type = "zfs_fs"; mountpoint = "/etc/NetworkManager/system-connections"; };
 
+            "safe/var"          = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe/var/log"      = { type = "zfs_fs"; mountpoint = "/var/log"; };
+            "safe/var/lib"      = { type = "zfs_fs"; mountpoint = "/var/lib"; };
+            "safe/var/db"       = { type = "zfs_fs"; mountpoint = "/var/db"; };
+
             # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system/root"  = { type = "zfs_fs"; mountpoint = "/"; }; # Kept at / for Stage 1 testing
