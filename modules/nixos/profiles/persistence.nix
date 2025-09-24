@@ -1,7 +1,6 @@
 # /modules/nixos/profiles/persistence.nix
 #
-# Manages persistent state for an ephemeral root filesystem by redirecting
-# critical files and directories to /persist.
+# Manages persistent state for an ephemeral root filesystem.
 
 { config, lib, pkgs, ... }:
 
@@ -17,37 +16,10 @@
     environment.etc."machine-id".text =
       lib.substring 0 32 (builtins.hashString "sha256" config.networking.hostName);
 
-    # 3. Ensure the target directories for other persistent state exist.
+    # 3. Ensure directories for persistent state exist.
     systemd.tmpfiles.rules = [
       "d /persist/etc/ssh 0755 root root -"
-      "d /persist/etc/NetworkManager/system-connections 0700 root root -"
+      # The NetworkManager directory is now ephemeral and managed by its own module.
     ];
-
-    # 4. Create bind mount for NetworkManager connections.
-    fileSystems."/etc/NetworkManager/system-connections" = {
-      device = "/persist/etc/NetworkManager/system-connections";
-      fsType = "none";
-      options = [ "bind" ];
-    };
-
-    # 5. Service to write the declarative NetworkManager profile into the persistent location.
-    systemd.services.write-lan-profile = {
-      description = "Write declarative LAN profile to persistent storage";
-      # Run after the persistent directory is mounted and available.
-      after = [ "local-fs.target" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      # This script writes the profile content, but only if it doesn't already exist.
-      script = ''
-        LAN_PROFILE_PATH="/persist/etc/NetworkManager/system-connections/LAN.nmconnection"
-        if [ ! -f "$LAN_PROFILE_PATH" ]; then
-          echo "${config.mgk.networking.internal.lanProfileContent}" > "$LAN_PROFILE_PATH"
-          chmod 0600 "$LAN_PROFILE_PATH"
-        fi
-      '';
-    };
   };
 }
