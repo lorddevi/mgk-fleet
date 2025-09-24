@@ -16,10 +16,11 @@
     environment.etc."machine-id".text =
       lib.substring 0 32 (builtins.hashString "sha256" config.networking.hostName);
 
-    # 3. Ensure directories for persistent state exist.
+    # 3. Ensure directories for junk-drawer persistence exist.
     systemd.tmpfiles.rules = [
       "d /persist/etc/ssh 0755 root root -"
-      # The NetworkManager directory is now ephemeral and managed by its own module.
     ];
+
+    # 4. NetworkManager connections are now persisted via a dedicated ZFS dataset.
   };
 }

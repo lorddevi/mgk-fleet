@@ -90,6 +90,11 @@
             "safe/user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
             "safe/user/root"    = { type = "zfs_fs"; mountpoint = "/root"; }; # Corrected path
 
+            # Persistent data - dedicated dataset for NetworkManager
+            "safe/etc"                                 = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe/etc/NetworkManager"                  = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "safe/etc/NetworkManager/system-connections" = { type = "zfs_fs"; mountpoint = "/etc/NetworkManager/system-connections"; };
+
             # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system/root"  = { type = "zfs_fs"; mountpoint = "/"; }; # Kept at / for Stage 1 testing
