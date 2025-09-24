@@ -25,7 +25,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, ... }@inputs:
+  outputs = { self, nixpkgs, sops-nix, ... }@inputs:
   {
     # == NixOS Systems ==
     # This is the main output that defines all the machines in the fleet.
@@ -62,6 +62,14 @@
       packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
         inputs.deploy-rs.packages.x86_64-linux.default
+        sops
+        age
+        jq
+        git
+      ];
+    };
+  };
+}s.x86_64-linux.default
         sops
         age
         jq

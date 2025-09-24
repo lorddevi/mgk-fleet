@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This script generates a random machine-id and saves it to the specified host's directory.
+
+if [ -z "${1-}" ]; then
+  echo "Usage: $0 <hostname>"
+  exit 1
+fi
+
+HOSTNAME=$1
+HOST_DIR="hosts/${HOSTNAME}"
+ID_FILE="${HOST_DIR}/machine-id"
+
+if [ ! -d "$HOST_DIR" ]; then
+  echo "Error: Host directory '${HOST_DIR}' not found."
+  exit 1
+fi
+
+if [ -f "$ID_FILE" ]; then
+  echo "Warning: '${ID_FILE}' already exists. Overwrite? (y/N)"
+  read -r -n 1 reply
+  echo
+  if [[ ! "$reply" =~ ^[Yy]$ ]]; then
+    echo "Aborting."
+    exit 1
+  fi
+fi
+
+ID=$(uuidgen | tr -d '-')
+echo "$ID" > "$ID_FILE"
+
+echo "Successfully generated and saved machine-id for ${HOSTNAME} to ${ID_FILE}"

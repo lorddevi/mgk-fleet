@@ -84,7 +84,10 @@
             "local/nix" = { type = "zfs_fs"; mountpoint = "/nix"; };
 
             # Persistent data (user and system)
-            "safe/persist"      = { type = "zfs_fs"; mountpoint = "/persist"; };
+            "safe/persist"      = {
+              type = "zfs_fs";
+              mountpoint = "/persist";
+            };
             "safe/user"         = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/user/home"    = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
