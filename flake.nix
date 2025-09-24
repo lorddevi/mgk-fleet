@@ -23,6 +23,10 @@
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, sops-nix, ... }@inputs:
@@ -62,14 +66,6 @@
       packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
         inputs.deploy-rs.packages.x86_64-linux.default
-        sops
-        age
-        jq
-        git
-      ];
-    };
-  };
-}s.x86_64-linux.default
         sops
         age
         jq
