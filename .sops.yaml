@@ -1,0 +1,10 @@
+keys:
+  - &users
+    - pgp: 827F0499EC07081F04170442FC7B744B8DD8C2B7
+
+creation_rules:
+  - path_regex: .*/secrets.yaml$
+    key_groups:
+      - pgp: *users
+        age:
+          - age174u4vslkemkflr4emxkhk2pr79uyx3yc9x3gshk9g0p396klt5mq556mtf
