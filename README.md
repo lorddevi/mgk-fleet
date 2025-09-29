@@ -266,3 +266,30 @@ This pattern requires significant discipline and has a high risk of accidental d
 ### MAC-based Network Configuration
 
 To improve the robustness of the network configuration, a future goal is to define NetworkManager profiles based on an interface's MAC address rather than its kernel-assigned name (e.g., `enp7s0`). This ensures that the correct network configuration is applied even if the interface name changes between boots or hardware revisions.
+
+### Secrets Management Workflow Scripts
+
+To enhance the security and usability of secrets management with `sops-nix`, two helper scripts will be developed.
+
+*   **`encrypt-fleet` (Secrets Linter):** This script will act as a critical pre-commit or pre-push safety check. Instead of just encrypting files, its primary role is to validate the repository's security posture. It will read a manifest of all files that are supposed to be encrypted and verify that they are, warning the user if any are in a plaintext state. It will also scan for sensitive unencrypted files that should not be committed (like the raw `age.key`) and ensure the `.gitignore` file is correctly configured to protect secrets. This provides a powerful safety net against accidentally exposing sensitive data.
+
+*   **`decrypt-fleet` (Bulk Decryption):** While individual files can be easily edited via `sops <filename>`, this script will provide a simple command to decrypt all secret files at once into their plaintext versions. This is a convenience utility for situations where a user might need to work with multiple unencrypted files simultaneously for inspection or other ad-hoc tasks.
+
+### Declarative State Linking
+
+To improve compatibility with applications that expect files to exist in standard filesystem locations, a mechanism will be created to declaratively link state from the `/persist` directory back to the ephemeral root filesystem.
+
+**Problem:** The current persistence model correctly stores state (like SSH host keys in `/persist/etc/ssh`) and configures the primary service (the SSH daemon) to find it there. However, other applications or scripts that are unaware of this custom layout will fail if they look for the keys in the standard `/etc/ssh` directory.
+
+**Solution:** The `persistence.nix` module will be enhanced to accept a new option, likely a list of file paths. For each path in the list, the module will automatically create a symbolic link from the file's standard location on the root filesystem to its actual location under `/persist`.
+
+**Example Implementation:**
+1.  A new option, `services.mgk.persistence.links`, would be created.
+2.  In `common.nix`, this list would be populated:
+    ```nix
+    services.mgk.persistence.links = [
+      "/etc/ssh/ssh_host_ed25519_key"
+      "/etc/ssh/ssh_host_rsa_key"
+    ];
+    ```
+3.  The `persistence.nix` module would then generate the necessary `ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key` command or equivalent NixOS configuration, ensuring the links are always present.
