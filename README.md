@@ -28,18 +28,85 @@ All disk layouts are defined declaratively using `disko`. This allows for comple
 
 ### `nixos-anywhere`
 
-For the initial "Day 0" installation, `nixos-anywhere` is used. It is a one-time command run from a controller that connects to a target machine running the NixOS installer, wipes the disks, applies the `disko` layout, and installs the OS as defined in our flake.
+For the initial "Day 0" installation, `nixos-anywhere` is used. It is a one-time command run from a controller that connects to a target machine running the NixOS installer, wipes the disks, applies the `disko` layout, and installs the OS as defined in our flake. The `bin/day0-deploy` script provides a user-friendly wrapper for this tool.
 
-### `deploy-rs`
+## Persistence Philosophy
 
-For ongoing "Day N" management, `deploy-rs` was chosen as the fleet deployment tool. While other tools like Colmena exist, `deploy-rs` was selected for two compelling, "killer" features:
+Given the project's use of an ephemeral root filesystem, managing state that needs to persist across reboots is critical. We follow a prioritized list of methods to achieve this:
 
-1.  **Granular Profiles:** `deploy-rs` allows for the deployment of software to a machine *without* requiring a full system rebuild. This means we can update a specific user-level application or service without creating a new OS generation, offering a faster, safer, and more granular update process.
-2.  **Automatic Rollbacks:** It has a built-in health check mechanism. If a deployment fails a post-update check (e.g., a web service doesn't respond), `deploy-rs` can automatically roll the machine back to its last known-good configuration, providing a critical safety net against bad deployments.
+1.  **Declarative Configuration:** The preferred method. Whenever possible, use a NixOS option to tell a service where to store its persistent data. The `persistence.nix` module uses this for SSH host keys, explicitly setting their path to `/persist/etc/ssh`. This is the cleanest and most integrated approach.
 
-#### Tag-Based Deployments
+2.  **Automatic ZFS Datasets:** For directories of state (like `/var/log`), the `root-disk-profile.nix` module defines corresponding ZFS datasets under the `safe` parent dataset (e.g., `safe/var/log`). These datasets are automatically mounted at their correct locations on the root filesystem (e.g., `safe/var/log` is mounted to `/var/log`), making the persistence transparent to the system.
 
-To replicate the powerful tag-based targeting found in tools like Ansible or Colmena, this project will use a combination of `nix eval` and `jq` to filter hosts based on custom metadata defined in the `flake.nix` file. This allows for flexible deployments to subsets of the fleet (e.g., `role = "webserver"`) while still using `deploy-rs`.
+3.  **Declarative Linking (Future):** For edge cases where a single file needs to be persisted, the future goal is to implement a declarative linking system. This will allow us to store a file in `/persist` and have the system automatically create a symbolic link to it from its expected location. This is detailed in the Roadmap.
+
+## Secrets Management
+
+This project uses `sops-nix` to manage secrets, allowing them to be safely stored in the Git repository in an encrypted format.
+
+**Note:** This system is planned but not yet fully implemented. This section describes the intended workflow.
+
+The security model is based on a two-tiered key hierarchy:
+1.  **Master GPG Key:** A personal GPG key (stored outside the repository) is the master key that has permission to decrypt all secrets.
+2.  **Per-Repo Age Key:** An `age` key is generated for this repository. Its private key is encrypted with the master GPG key and stored in the repository as `secrets/age.key.asc`.
+
+This setup allows `sops-nix` to use the `age` key to encrypt and decrypt secrets on a file-by-file basis during deployment.
+
+The standard workflow for editing a secret is to use the command `sops <filename>`, which will decrypt the file, open it in your default editor, and automatically re-encrypt it upon saving. A planned `encrypt-fleet` script (detailed in the Roadmap) will serve as a pre-push safety check to ensure no unencrypted secrets are ever committed.
+
+## ZFS Layout
+
+This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/root-disk-profile.nix` module.
+
+```
+<hostname>/
+├── local/
+│   └── nix
+├── reserved/
+├── safe/
+│   ├── etc/
+│   ├── persist/
+│   ├── user/      (Incorrectly placed, will be moved)
+│   │   ├── home/
+│   │   │   └── ld
+│   │   └── root
+│   ├── var/
+│   │   ├── db
+│   │   ├── lib
+│   │   └── log
+│   └── ...
+└── system/
+    ├── blank
+    └── root
+```
+
+### Design Principles
+
+*   **Pool Name:** The root pool is always named after the machine's hostname (e.g., `orthanc`).
+*   **Parent Datasets:** The top-level datasets (`local`, `reserved`, `safe`, `system`) are unmounted containers used for organization.
+*   **`local`:** This dataset's only purpose is to house `local/nix`, which holds the Nix Store. This is the most critical persistent dataset, as it contains all the software for every generation of the system.
+*   **`reserved`:** This is an empty dataset with a `refreservation` set on it. Its purpose is to "reserve" a portion of the disk space to prevent the pool from filling up beyond 80%, which can cause significant ZFS performance degradation. The size is configured manually per-host via the `reservedSpace` variable in the host's `disk.nix` file.
+*   **`safe`:** This dataset is the parent for all system state that needs to persist across reboots. The hierarchy within `safe` mirrors the root filesystem structure (e.g., state for `/var/lib` is stored in the `safe/var/lib` dataset). The `persistence.nix` module automatically mounts these datasets to their correct locations.
+*   **`system`:** This dataset contains the operating system itself and is the key to the impermanence feature. `system/root` serves as the pristine "golden image," while `system/live` is the actual, temporary root filesystem the machine boots from.
+
+### High-Priority Refactor: The `user` Dataset
+
+The diagram above shows the current, incorrect layout where the `user` dataset is nested under `safe`. This is conceptually wrong, as `safe` should only mirror the system's root filesystem hierarchy (and there is no `/user` directory).
+
+**The immediate plan is to refactor this layout.** The `user` dataset will be promoted to a top-level parent dataset, resulting in a structure like `<hostname>/user/home/ld`. This change will require modifications to `root-disk-profile.nix` and `persistence.nix`. This task is tracked in the Roadmap.
+
+## Impermanence Mechanism
+
+The ephemeral root feature is achieved via a ZFS clone mechanism orchestrated by a script that runs from the `initrd` on every boot.
+
+1.  **Golden Image:** The `system/root` dataset contains the base NixOS installation. It is the pristine "golden image."
+2.  **Boot Process:** On every boot, the `initrd` script (`ephemeral-boot.sh` in `root-disk-profile.nix`) performs the following actions:
+    a. It ensures the ZFS pool is imported.
+    b. It destroys any leftover `system/live` dataset and `@blank` snapshot from the previous boot.
+    c. It takes a new, instantaneous snapshot of the golden image: `system/root@blank`.
+    d. It creates a writable clone of that snapshot named `system/live`. This clone becomes the new root filesystem. This is an instantaneous, nearly zero-cost operation.
+3.  **Legacy Mountpoint:** The `system/live` dataset is critically set to `mountpoint=legacy`. This prevents the ZFS automount service from interfering with the `initrd`'s own logic for mounting the root filesystem. Extensive testing showed this is the most reliable method for booting an ephemeral ZFS root on NixOS.
+4.  **Booting:** The `initrd` then proceeds to mount this `zfs:hostname/system/live` filesystem as the new root (`/`), and the system boots into a perfectly clean state.
 
 ## Package Management
 
@@ -82,64 +149,6 @@ For situations where you need to use a tool temporarily without permanently inst
 *   **Commands to Avoid:** `nix-env -iA <package>`, `nix profile install <package>`.
 *   **Why it's a bad idea:** These commands modify the system state directly, bypassing our declarative configuration files. This breaks the "single source of truth" principle of the repository. If you use them, the machine's actual state will no longer match the code, and the system is no longer truly reproducible. It is the equivalent of using a configuration management tool like Ansible and then manually installing software with `dnf` or `apt-get`.
 
-## ZFS Layout
-
-This project uses a specific ZFS layout to enable impermanence and provide clear separation between system and user data. The layout is defined declaratively in each host's `disk.nix` file.
-
-```
-<hostname>/
-├── local/
-│   ├── nix
-│   └── var/
-│       ├── log
-│       └── lib
-├── persist/
-│   ├── home/
-│   │   ├── root
-│   │   └── ld
-│   └── safe         (mountpoint: /safe)
-└── system/
-    ├── blank
-    └── root
-```
-
-*   **`<hostname>/`**: The root pool is named after the machine's hostname (e.g., `orthanc`).
-*   **`local/`**: Contains data that must persist but is specific to the machine's state. `local/nix` is the most critical, as it contains the Nix Store where all software lives.
-*   **`persist/`**: Contains valuable user data that should be snapshotted and backed up. This includes user home directories and a dedicated staging area for data migrations.
-    *   `persist/safe`: Mounted at `/safe`, this dataset's sole purpose is to be a temporary holding area when performing an "Imperative Data Migration" (see below).
-*   **`system/`**: Contains the operating system itself and is the key to the impermanence feature.
-
-### Naming Conventions
-
-*   **Pools**: The primary pool for a system is named after its hostname (e.g., `orthanc`). Additional storage pools should be named `hostname-purpose` (e.g., `orthanc-stor`).
-*   **Datasets**: To maintain clarity, dataset paths should mirror the filesystem paths they represent. To persist `/opt/my-app`, the corresponding dataset would be `<hostname>/persist/opt/my-app`. This may involve creating intermediate, non-mountable datasets (like `<hostname>/persist/opt`) to keep the hierarchy clean.
-
-### Impermanence
-
-The impermanence (or ephemeral root) feature is achieved via a ZFS clone mechanism:
-
-1.  **Golden Image**: On initial setup, NixOS is installed into the `<hostname>/system/blank` dataset. A ZFS snapshot (e.g., `@pristine`) is immediately taken of this dataset.
-2.  **Boot Process**: On every boot, a script destroys the old `<hostname>/system/root` dataset and creates a new, perfectly clean one by cloning the `@pristine` snapshot. This is an instantaneous operation.
-3.  **Booting Future Generations**: The cloned `root` filesystem contains the directory structure needed to boot, but the actual OS generation is determined by the `/nix/var/nix/profiles/system` symlink, which lives on the persistent `<hostname>/local/nix` dataset. This allows the system to boot new generations while still resetting the root filesystem to a clean state every time.
-
-#### Imperative Data Migration
-
-When an existing path on the ephemeral root needs to be made persistent, a manual, one-time data migration is required. The declarative system will create the new persistent storage, but it will not automatically move the data that was previously at that location.
-
-**Procedure:**
-
-1.  **SSH into the target machine.**
-2.  **Move the data:** Move the target directory to the dedicated `/safe` staging area (e.g., `sudo mv /opt/my-app /safe/my-app-temp`).
-3.  **Update configuration:** On your control node, edit the host's `disk.nix` file to define the new persistent dataset.
-4.  **Deploy:** Run `deploy .#hostname` to apply the change. NixOS will create the new, empty, persistent dataset on the target machine.
-5.  **Move data back:** SSH back into the target machine and move the data from the staging area into its new, permanent home (e.g., `sudo mv /safe/my-app-temp/* /opt/my-app/`).
-6.  **Verify:** Clean up the temporary directory from `/safe` and check that file ownership and permissions are correct.
-
-### Gotchas and Warnings
-
-*   **The Ephemeral Root Has No Space**: Because the root filesystem is a temporary clone, it has no meaningful free space of its own. Do not write large files to paths like `/tmp` or `/root` unless you have explicitly made them persistent. Always place large files on a persistent dataset (e.g., within `/home/ld`).
-*   **Mind the Mounts**: Be careful when creating new persistent datasets. Ensure you are not unintentionally hiding or overriding a directory that is part of the standard NixOS system and is meant to be ephemeral.
-
 ## Project Structure
 
 This repository is designed around a modular, scalable, and DRY (Don't Repeat Yourself) philosophy. The structure separates the *definition* of a machine (`hosts`) from the *reusable logic* used to build it (`modules`), keeping the configuration clean and easy to navigate.
@@ -149,78 +158,113 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 ├── flake.nix
 ├── README.md
 ├── bin/
-│   └── deploy.sh
+│   ├── day0-deploy
+│   ├── explore-config
+│   └── ...
 ├── secrets/
-│   ├── secrets.yaml
-│   └── .sops.yaml
+│   └── age.key.asc
 ├── hosts/
-│   ├── web-server-01/
+│   ├── nixos-01/
 │   │   ├── default.nix
 │   │   └── disk.nix
 │   └── common.nix
 ├── modules/
 │   ├── nixos/
-│   │   ├── roles/
-│   │   │   └── web-server.nix
 │   │   └── profiles/
-│   │       └── base.nix
+│   │       └── root-disk-profile.nix
 │   └── home-manager/
-│       ├── common/
-│       │   └── bash.nix
 │       ├── ld/
-│       │   ├── default.nix
-│       │   └── git.nix
 │       └── root/
-│           └── default.nix
 └── overlays/
     └── default.nix
 ```
 
 ### Directory Purpose
 
-*   **`bin/`**: Houses executable scripts for managing the fleet, such as the `deploy.sh` script for tag-based deployments.
+*   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
 *   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host's `default.nix` is its entrypoint, where it imports the necessary modules, roles, and profiles to define its unique state.
 *   **`secrets/`**: Holds encrypted secret files managed by `sops-nix`. This allows secrets to be version-controlled safely.
 *   **`overlays/`**: A directory for Nix Overlays, which are used to modify or add packages to the main `nixpkgs` package set. This is for advanced package customization.
 *   **`modules/`**: The library of all reusable configuration logic. This is the heart of the repository's modularity.
     *   **`modules/nixos/`**: Contains modules that configure the operating system itself.
-        *   `roles/`: Defines major functions for a machine (e.g., `web-server.nix`). A host "is" a role.
-        *   `profiles/`: Defines smaller, cross-cutting feature sets (e.g., `development-tools.nix`). A host "has" a profile.
     *   **`modules/home-manager/`**: Contains modules for configuring user environments (dotfiles, user-specific packages, etc.).
-        *   `common/`: This is key to a DRY configuration. It holds settings shared between multiple users (e.g., a common `bash.nix`).
-        *   `ld/`, `root/`: These directories contain configurations specific to each user. They will typically import modules from `common/` and add their own unique settings on top, leveraging Nix's **deep merging** to combine the configurations automatically.
-
-### Expansion and Future Usage
-
-This structure is designed to grow without becoming chaotic. Adding new, complex configurations like a personal Emacs setup is straightforward.
-
-**Example: Adding a Shared Emacs Configuration**
-
-Let's say you want to create a shared Emacs configuration for both `ld` and `root`, but with `ld` having some extra keybindings.
-
-1.  **Create the Module Directory**: You would create a new directory: `modules/home-manager/common/emacs/`.
-2.  **Break Down the Configuration**: Inside this new directory, you can create as many files as you need to keep the configuration manageable, avoiding monolithic files:
-    *   `ui.nix`
-    *   `org-mode.nix`
-    *   `programming.nix`
-3.  **Assemble with Imports**: A `default.nix` inside the `emacs/` directory would assemble these pieces using `imports = [ ./ui.nix ./org-mode.nix ./programming.nix ];`.
-4.  **Apply and Override**:
-    *   The main `modules/home-manager/common/default.nix` would then import `./emacs/default.nix`.
-    *   The `ld`-specific configuration could then import a file like `modules/home-manager/ld/emacs-overrides.nix` to add extra keybindings. Thanks to deep merging, these settings will be cleanly combined.
-
-This same pattern applies to any new role, profile, or complex user-level application. The structure provides a clear place to put the new logic and a standard mechanism (`imports`) for applying it.
 
 ## Usage
-### Building the Configurations
-To build the configurations, and test them out, this command needs to be ran (Replace the hostname in the middle of the command with the hostname you desire to build:
 
-```
-nix build .#nixosConfigurations.nixos-01.config.system.build.toplevel
-```
+### Getting Started: Adding a New Host
+
+To provision a new machine, follow this general workflow:
+
+1.  **Create Host Configuration:** Copy an existing host directory (e.g., `hosts/nixos-01`) to a new directory named after your new host (e.g., `hosts/new-server`).
+2.  **Generate Machine ID:** Run `./bin/gen-machine-id new-server` to create a unique, persistent machine ID.
+3.  **Configure Host:** Edit the files in `hosts/new-server/` to match the new machine's hardware and network settings. Pay special attention to `disk.nix` (to set disk devices and `reservedSpace`) and `default.nix` (to set the hostname and IP address).
+4.  **Test the Build:** Before deploying, always run a test build to ensure the configuration is valid: `./bin/test-build new-server`.
+5.  **Deploy:** Boot the target machine into the NixOS installer. Once it has an IP address, run the Day-0 deployment script from your control node: `./bin/day0-deploy new-server <ip-address>`.
+
+### Workflow Scripts
+
+The `bin/` directory contains several scripts to simplify common tasks:
+
+*   **`day0-deploy`**: Deploys a NixOS configuration to a new machine. This is a destructive operation that will wipe the target's disks.
+    *   *Syntax:* `./bin/day0-deploy <hostname> <ip-address>`
+*   **`explore-config`**: Lets you inspect the final, evaluated NixOS configuration for a given host.
+    *   *Syntax:* `./bin/explore-config <hostname> [option_path]`
+*   **`gen-machine-id`**: Generates and saves a new machine-id for a host.
+    *   *Syntax:* `./bin/gen-machine-id <hostname>`
+*   **`test-build`**: Builds the NixOS configuration for a host locally without deploying it. This is essential for validating changes.
+    *   *Syntax:* `./bin/test-build <hostname>`
+*   **`vm-nixos-01.sh`**: A helper script to create and destroy the `nixos-01` VirtualBox VM used for testing.
+    *   *Syntax:* `./bin/vm-nixos-01.sh [--create|--destroy]`
 
 ## Roadmap
 
 This section outlines future goals and advanced features to be implemented in MGK Fleet.
+
+### High Priority: Refactor ZFS `user` Dataset
+
+The current ZFS layout incorrectly places the `user` dataset (containing home directories) under the `safe` parent dataset. This is conceptually wrong and will be fixed by promoting `user` to be a top-level parent dataset within the ZFS pool. This will make the layout cleaner and more logical.
+
+### Day-N Fleet Management (`deploy-rs`)
+
+While `nixos-anywhere` handles the initial install, ongoing "Day N" management will be handled by `deploy-rs`. A `deploy.sh` script will be created to provide a high-level interface to `deploy-rs`, enabling features like:
+*   **Tag-Based Deployments:** Using `nix eval` and `jq` to filter hosts based on metadata, allowing for targeted updates (e.g., deploy to all web servers).
+*   **Granular Profile Updates:** Deploying user-level applications without requiring a full system rebuild.
+*   **Automatic Rollbacks:** Using `deploy-rs`'s health check feature to automatically roll back a machine if an update fails.
+
+### Secrets Management Workflow Scripts
+
+To enhance the security and usability of secrets management with `sops-nix`, two helper scripts will be developed.
+
+*   **`encrypt-fleet` (Secrets Linter):** This script will act as a critical pre-commit or pre-push safety check. Instead of just encrypting files, its primary role is to validate the repository's security posture. It will read a manifest of all files that are supposed to be encrypted and verify that they are, warning the user if any are in a plaintext state. It will also scan for sensitive unencrypted files that should not be committed (like the raw `age.key`) and ensure the `.gitignore` file is correctly configured to protect secrets. This provides a powerful safety net against accidentally exposing sensitive data.
+
+*   **`decrypt-fleet` (Bulk Decryption):** While individual files can be easily edited via `sops <filename>`, this script will provide a simple command to decrypt all secret files at once into their plaintext versions. This is a convenience utility for situations where a user might need to work with multiple unencrypted files simultaneously for inspection or other ad-hoc tasks.
+
+### Declarative State Linking
+
+To improve compatibility with applications that expect files to exist in standard filesystem locations, a mechanism will be created to declaratively link state from the `/persist` directory back to the ephemeral root filesystem.
+
+**Problem:** The current persistence model correctly stores state (like SSH host keys in `/persist/etc/ssh`) and configures the primary service (the SSH daemon) to find it there. However, other applications or scripts that are unaware of this custom layout will fail if they look for the keys in the standard `/etc/ssh` directory.
+
+**Solution:** The `persistence.nix` module will be enhanced to accept a new option, likely a list of file paths. For each path in the list, the module will automatically create a symbolic link from the file's standard location on the root filesystem to its actual location under `/persist`.
+
+**Example Implementation:**
+1.  A new option, `services.mgk.persistence.links`, would be created.
+2.  In `common.nix`, this list would be populated:
+    ```nix
+    services.mgk.persistence.links = [
+      "/etc/ssh/ssh_host_ed25519_key"
+      "/etc/ssh/ssh_host_rsa_key"
+    ];
+    ```
+3.  The `persistence.nix` module would then generate the necessary `ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key` command or equivalent NixOS configuration, ensuring the links are always present.
+
+### Create Host Template
+
+To streamline the process of adding new hosts, a `hosts/template-host` directory will be created. This will serve as a golden template that can be copied to start a new host configuration. The workflow scripts (`day0-deploy`, `test-build`, etc.) will be updated to ignore this template directory when listing available hosts.
+
+### Project Portability
+
+To make the project usable by other people and encourage contributions, a future goal is to abstract away all hardcoded, user-specific values. This includes usernames (`ld`), hostnames (`nixos-01`, `orthanc`), and potentially other personal information. The likely implementation will involve a central configuration file where a user can define these variables, which are then referenced throughout the rest of the NixOS configuration.
 
 ### Self-Healing Canary Generation Rollback
 
@@ -266,30 +310,3 @@ This pattern requires significant discipline and has a high risk of accidental d
 ### MAC-based Network Configuration
 
 To improve the robustness of the network configuration, a future goal is to define NetworkManager profiles based on an interface's MAC address rather than its kernel-assigned name (e.g., `enp7s0`). This ensures that the correct network configuration is applied even if the interface name changes between boots or hardware revisions.
-
-### Secrets Management Workflow Scripts
-
-To enhance the security and usability of secrets management with `sops-nix`, two helper scripts will be developed.
-
-*   **`encrypt-fleet` (Secrets Linter):** This script will act as a critical pre-commit or pre-push safety check. Instead of just encrypting files, its primary role is to validate the repository's security posture. It will read a manifest of all files that are supposed to be encrypted and verify that they are, warning the user if any are in a plaintext state. It will also scan for sensitive unencrypted files that should not be committed (like the raw `age.key`) and ensure the `.gitignore` file is correctly configured to protect secrets. This provides a powerful safety net against accidentally exposing sensitive data.
-
-*   **`decrypt-fleet` (Bulk Decryption):** While individual files can be easily edited via `sops <filename>`, this script will provide a simple command to decrypt all secret files at once into their plaintext versions. This is a convenience utility for situations where a user might need to work with multiple unencrypted files simultaneously for inspection or other ad-hoc tasks.
-
-### Declarative State Linking
-
-To improve compatibility with applications that expect files to exist in standard filesystem locations, a mechanism will be created to declaratively link state from the `/persist` directory back to the ephemeral root filesystem.
-
-**Problem:** The current persistence model correctly stores state (like SSH host keys in `/persist/etc/ssh`) and configures the primary service (the SSH daemon) to find it there. However, other applications or scripts that are unaware of this custom layout will fail if they look for the keys in the standard `/etc/ssh` directory.
-
-**Solution:** The `persistence.nix` module will be enhanced to accept a new option, likely a list of file paths. For each path in the list, the module will automatically create a symbolic link from the file's standard location on the root filesystem to its actual location under `/persist`.
-
-**Example Implementation:**
-1.  A new option, `services.mgk.persistence.links`, would be created.
-2.  In `common.nix`, this list would be populated:
-    ```nix
-    services.mgk.persistence.links = [
-      "/etc/ssh/ssh_host_ed25519_key"
-      "/etc/ssh/ssh_host_rsa_key"
-    ];
-    ```
-3.  The `persistence.nix` module would then generate the necessary `ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key` command or equivalent NixOS configuration, ensuring the links are always present.
