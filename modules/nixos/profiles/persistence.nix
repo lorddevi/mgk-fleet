@@ -15,8 +15,7 @@ let
       # excluding the /persist junk drawer itself and user home directories.
       value.mountpoint != null &&
       value.mountpoint != "/persist" &&
-      lib.hasPrefix "safe/" name &&
-      !lib.hasPrefix "safe/user" name
+      lib.hasPrefix "safe/" name
     )
   ) allRootDatasets;
 

@@ -126,16 +126,18 @@ in
             "local"  = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe"   = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system" = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "user"   = { type = "zfs_fs"; options.mountpoint = "none"; };
 
             # Non-persistent OS data
             "local/nix" = { type = "zfs_fs"; mountpoint = "/nix"; };
 
-            # Persistent data
+            # Persistent user data
+            "user/home"    = { type = "zfs_fs"; options.mountpoint = "none"; };
+            "user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
+            "user/root"    = { type = "zfs_fs"; mountpoint = "/root"; };
+
+            # Persistent system data
             "safe/persist"      = { type = "zfs_fs"; mountpoint = "/persist"; };
-            "safe/user"         = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "safe/user/home"    = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "safe/user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
-            "safe/user/root"    = { type = "zfs_fs"; mountpoint = "/root"; };
             "safe/etc"                                 = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/etc/NetworkManager"                  = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/etc/NetworkManager/system-connections" = { type = "zfs_fs"; mountpoint = "/etc/NetworkManager/system-connections"; };
