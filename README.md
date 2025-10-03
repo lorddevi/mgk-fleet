@@ -66,34 +66,29 @@ This project uses a specific ZFS layout to enable impermanence and provide clear
 ├── safe/
 │   ├── etc/
 │   ├── persist/
-│   ├── user/      (Incorrectly placed, will be moved)
-│   │   ├── home/
-│   │   │   └── ld
-│   │   └── root
 │   ├── var/
 │   │   ├── db
 │   │   ├── lib
 │   │   └── log
 │   └── ...
-└── system/
-    ├── blank
-    └── root
+├── system/
+│   ├── blank
+│   └── root
+└── user/
+    ├── home/
+    │   ├── ld
+    │   └── root
 ```
 
 ### Design Principles
 
 *   **Pool Name:** The root pool is always named after the machine's hostname (e.g., `orthanc`).
-*   **Parent Datasets:** The top-level datasets (`local`, `reserved`, `safe`, `system`) are unmounted containers used for organization.
+*   **Parent Datasets:** The top-level datasets (`local`, `reserved`, `safe`, `system`, `user`) are unmounted containers used for organization.
 *   **`local`:** This dataset's only purpose is to house `local/nix`, which holds the Nix Store. This is the most critical persistent dataset, as it contains all the software for every generation of the system.
 *   **`reserved`:** This is an empty dataset with a `refreservation` set on it. Its purpose is to "reserve" a portion of the disk space to prevent the pool from filling up beyond 80%, which can cause significant ZFS performance degradation. The size is configured manually per-host via the `reservedSpace` variable in the host's `disk.nix` file.
-*   **`safe`:** This dataset is the parent for all system state that needs to persist across reboots. The hierarchy within `safe` mirrors the root filesystem structure (e.g., state for `/var/lib` is stored in the `safe/var/lib` dataset). The `persistence.nix` module automatically mounts these datasets to their correct locations.
+*   **`safe`:** This dataset is the parent for all **system state** that needs to persist across reboots. The hierarchy within `safe` mirrors the root filesystem structure (e.g., state for `/var/lib` is stored in the `safe/var/lib` dataset). The `persistence.nix` module automatically mounts these datasets to their correct locations.
+*   **`user`:** This dataset is the parent for all persistent user data, primarily home directories. This keeps user state logically separate from system state.
 *   **`system`:** This dataset contains the operating system itself and is the key to the impermanence feature. `system/root` serves as the pristine "golden image," while `system/live` is the actual, temporary root filesystem the machine boots from.
-
-### High-Priority Refactor: The `user` Dataset
-
-The diagram above shows the current, incorrect layout where the `user` dataset is nested under `safe`. This is conceptually wrong, as `safe` should only mirror the system's root filesystem hierarchy (and there is no `/user` directory).
-
-**The immediate plan is to refactor this layout.** The `user` dataset will be promoted to a top-level parent dataset, resulting in a structure like `<hostname>/user/home/ld`. This change will require modifications to `root-disk-profile.nix` and `persistence.nix`. This task is tracked in the Roadmap.
 
 ## Impermanence Mechanism
 
@@ -219,10 +214,6 @@ The `bin/` directory contains several scripts to simplify common tasks:
 ## Roadmap
 
 This section outlines future goals and advanced features to be implemented in MGK Fleet.
-
-### High Priority: Refactor ZFS `user` Dataset
-
-The current ZFS layout incorrectly places the `user` dataset (containing home directories) under the `safe` parent dataset. This is conceptually wrong and will be fixed by promoting `user` to be a top-level parent dataset within the ZFS pool. This will make the layout cleaner and more logical.
 
 ### Day-N Fleet Management (`deploy-rs`)
 
