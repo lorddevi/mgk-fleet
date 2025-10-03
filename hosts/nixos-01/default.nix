@@ -8,7 +8,7 @@
 {
   imports = [
     # Import the common configuration shared by all hosts.
-    ../common.nix
+    ../common/default.nix
 
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
@@ -39,11 +39,8 @@
   };
 
   # --- System Settings ---
-  boot.loader.grub.enable = true;
-  boot.loader.grub.efiSupport = true;
   boot.loader.grub.device = "nodev";
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.efi.efiSysMountPoint = "/boot";
   networking.hostName = "nixos-01";
 
   # This value determines the NixOS release from which the default

@@ -20,7 +20,7 @@ show_help() {
     echo -e "Usage: $0 <hostname>"
     echo -e "Example: $0 nixos-01"
     echo -e "\nAvailable configurations:"
-    ls -1 "$REPO_ROOT/hosts/" 2>/dev/null | grep -v '^\..*$' || echo "No configurations found in hosts/ directory"
+    ls -1 "$REPO_ROOT/hosts/" 2>/dev/null | grep -v '^\..*$' | grep -v '^common$' || echo "No configurations found in hosts/ directory"
 }
 
 # Parse command line arguments

@@ -29,7 +29,7 @@ show_help() {
     echo -e "  --help         Show this help message"
     echo -e "\n${YELLOW}Available configurations:${NC}"
     # List directories in hosts/ that don't contain .nix extension
-    find "$REPO_ROOT/hosts/" -maxdepth 1 -mindepth 1 -type d -exec basename {} \; 2>/dev/null || echo "No configurations found in hosts/ directory"
+    find "$REPO_ROOT/hosts/" -maxdepth 1 -mindepth 1 -type d -exec basename {} \; 2>/dev/null | grep -v '^common$' || echo "No configurations found in hosts/ directory"
     exit 0
 }
 

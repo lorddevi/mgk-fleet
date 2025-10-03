@@ -8,7 +8,7 @@
 {
   imports = [
     # Import the common configuration shared by all hosts.
-    ../common.nix
+    ../common/default.nix
 
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
@@ -38,12 +38,9 @@
   };
 
   # --- System Settings ---
-  boot.loader.grub.enable = true;
-  boot.loader.grub.efiSupport = true;
   boot.loader.grub.efiInstallAsRemovable = true;
   boot.loader.grub.devices = [ "/dev/nvme0n1" "/dev/nvme1n1" ];
   boot.loader.efi.canTouchEfiVariables = false;
-  boot.loader.efi.efiSysMountPoint = "/boot";
   networking.hostName = "orthanc";
 
   # This value determines the NixOS release from which the default

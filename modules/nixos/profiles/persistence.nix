@@ -41,17 +41,8 @@ let
 in
 {
   config = {
-    # 1. Persist SSH host keys (this uses the /persist junk drawer).
-    services.openssh.hostKeys = [
-      { path = "/persist/etc/ssh/ssh_host_ed25519_key"; type = "ed25519"; }
-      { path = "/persist/etc/ssh/ssh_host_rsa_key"; type = "rsa"; bits = 4096; }
-    ];
-
     # 2. Ensure directories exist and create the auto-generated bind mounts.
-    systemd.tmpfiles.rules = [
-      # Rule for the SSH junk drawer item.
-      "d /persist/etc/ssh 0755 root root -"
-    ] ++ tmpfilesRules; # Add our generated rules for the bind mount destinations.
+    systemd.tmpfiles.rules = tmpfilesRules; # Add our generated rules for the bind mount destinations.
 
     fileSystems = bindMounts; # Use our generated bind mounts.
   };

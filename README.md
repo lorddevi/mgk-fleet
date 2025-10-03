@@ -249,6 +249,28 @@ To improve compatibility with applications that expect files to exist in standar
     ```
 3.  The `persistence.nix` module would then generate the necessary `ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key` command or equivalent NixOS configuration, ensuring the links are always present.
 
+### Comprehensive Health Checking System
+
+A suite of health checks will be developed to create a robust, automated testing framework. The primary goal is to verify that a freshly deployed system's actual state perfectly matches the intent of its declarative configuration. This system will be crucial for ensuring that changes to the NixOS modules have the desired effect and don't cause regressions. The ultimate vision is a fully automated test pipeline: create a new VM, perform a Day-0 deployment, and then execute the health check suite against the new machine.
+
+Potential checks would include:
+
+*   **Filesystem & Persistence Checks:**
+    *   Verify that the `zfs list` output exactly matches the declarative dataset layout.
+    *   Confirm that all persistence bind mounts are active (e.g., `/var/log` is correctly mounted to `/persist/var/log`).
+    *   Check that the ephemeral root filesystem (`/`) is a ZFS clone originating from the correct snapshot.
+    *   Scan the filesystem for any dangling symbolic links.
+    *   Validate that permissions and ownership on critical persistent directories (like user homes) are correct.
+
+*   **Networking Checks:**
+    *   Confirm the host has the correct static IP address, subnet, and gateway.
+    *   Test basic network connectivity by pinging the gateway and resolving external DNS names.
+
+*   **Service & Security Checks:**
+    *   Verify that all enabled `systemd` services are active and running without errors.
+    *   Confirm that key services like `sshd` are listening on their specified custom ports.
+    *   Once implemented, check that secrets were deployed correctly and are accessible to their services.
+
 ### Create Host Template
 
 To streamline the process of adding new hosts, a `hosts/template-host` directory will be created. This will serve as a golden template that can be copied to start a new host configuration. The workflow scripts (`day0-deploy`, `test-build`, etc.) will be updated to ignore this template directory when listing available hosts.
