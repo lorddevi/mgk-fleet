@@ -162,7 +162,10 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 │   ├── nixos-01/
 │   │   ├── default.nix
 │   │   └── disk.nix
-│   └── common.nix
+│   └── common/
+│       ├── default.nix
+│       ├── users.nix
+│       └── ...
 ├── modules/
 │   ├── nixos/
 │   │   └── profiles/
@@ -174,13 +177,21 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
     └── default.nix
 ```
 
+### Configuration Philosophy
+
+To keep the configuration organized, we follow a core principle that separates static configuration from dynamic, logic-heavy modules.
+
+*   **`hosts/common/`**: This directory contains collections of **static** base settings that are shared across all hosts. These are simple, direct assignments of values to standard NixOS options (e.g., lists of users, localization settings, base packages). They define *what* the base configuration is.
+
+*   **`modules/`**: This directory is a library of **dynamic** or abstracting modules. These are the "smart tools" of the repository, often containing conditional logic, custom functions, or defining their own options to generate complex configurations from simple inputs (e.g., `root-disk-profile.nix`). They define *how* a feature is implemented.
+
 ### Directory Purpose
 
 *   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
-*   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host's `default.nix` is its entrypoint, where it imports the necessary modules, roles, and profiles to define its unique state.
+*   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host has its own directory (e.g., `nixos-01/`) and imports the base configuration from the special `common/` directory.
 *   **`secrets/`**: Holds encrypted secret files managed by `sops-nix`. This allows secrets to be version-controlled safely.
 *   **`overlays/`**: A directory for Nix Overlays, which are used to modify or add packages to the main `nixpkgs` package set. This is for advanced package customization.
-*   **`modules/`**: The library of all reusable configuration logic. This is the heart of the repository's modularity.
+*   **`modules/`**: The library of all reusable, dynamic configuration logic.
     *   **`modules/nixos/`**: Contains modules that configure the operating system itself.
     *   **`modules/home-manager/`**: Contains modules for configuring user environments (dotfiles, user-specific packages, etc.).
 
@@ -192,7 +203,7 @@ To provision a new machine, follow this general workflow:
 
 1.  **Create Host Configuration:** Copy an existing host directory (e.g., `hosts/nixos-01`) to a new directory named after your new host (e.g., `hosts/new-server`).
 2.  **Generate Machine ID:** Run `./bin/gen-machine-id new-server` to create a unique, persistent machine ID.
-3.  **Configure Host:** Edit the files in `hosts/new-server/` to match the new machine's hardware and network settings. Pay special attention to `disk.nix` (to set disk devices and `reservedSpace`) and `default.nix` (to set the hostname and IP address).
+3.  **Configure Host:** Edit the files in `hosts/new-server/`. Because the host's `default.nix` imports the base configuration from `../common/default.nix`, you only need to define settings that are unique to the new machine. Pay special attention to `disk.nix` (to set disk devices and `reservedSpace`) and `default.nix` (to set the hostname and IP address).
 4.  **Test the Build:** Before deploying, always run a test build to ensure the configuration is valid: `./bin/test-build new-server`.
 5.  **Deploy:** Boot the target machine into the NixOS installer. Once it has an IP address, run the Day-0 deployment script from your control node: `./bin/day0-deploy new-server <ip-address>`.
 
