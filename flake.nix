@@ -27,6 +27,10 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    attic = {
+      url = "github:zhaofengli/attic";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, sops-nix, ... }@inputs:
@@ -71,6 +75,7 @@
           inputs.home-manager.nixosModules.default
           inputs.disko.nixosModules.default
           inputs.sops-nix.nixosModules.sops
+          inputs.attic.nixosModules.atticd
         ];
       };
     };
