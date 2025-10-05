@@ -59,6 +59,20 @@
           inputs.disko.nixosModules.default
         ];
       };
+
+      nix-cache = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = { inherit inputs; }; # Pass all flake inputs to modules
+        modules = [
+          # Import the main configuration for this host.
+          ./hosts/nix-cache/default.nix
+
+          # Import the NixOS modules for the tools we use.
+          inputs.home-manager.nixosModules.default
+          inputs.disko.nixosModules.default
+          inputs.sops-nix.nixosModules.sops
+        ];
+      };
     };
 
     # == devShell for the control node ==
