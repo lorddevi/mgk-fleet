@@ -9,29 +9,33 @@
 }:
 
 {
-  # This is the secret used to sign JWTs. It is temporarily hardcoded here.
-  # In the future, this will be managed by sops-nix.
-  # Command to generate: openssl rand -base64 64
+  # The environment file contains the JWT secret for signing tokens.
   systemd.tmpfiles.rules = [
-    "f /var/lib/attic/jwt-secret 0600 atticd atticd - ATTIC_SERVER_TOKEN_RS256_SECRET=\"YOUR_TEMPORARY_JWT_SECRET_CHANGE_ME_LATER_eG0SjR2o3s6v9y$B&E)H+MbQeThWmZq\""
+    "f /var/lib/attic/atticd.env 0600 atticd atticd - ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=\"MWZlNmYyZWEtY2U5Ny00YjQ4LWIxYjItM2I2YjQxN2I0YjQxDQo=\""
   ];
 
   services.atticd = {
     enable = true;
-    environmentFile = "/var/lib/attic/jwt-secret";
+    environmentFile = "/var/lib/attic/atticd.env";
     settings = {
       listen = "[::]:8080";
       api-endpoint = "http://10.1.0.29:8080";
       database.url = "sqlite:///var/lib/attic/db.sqlite?mode=rwc";
       storage.type = "local";
       storage.path = "/var/lib/attic/storage";
-      gc.default-retention-period = "180d";
+      garbage-collection.default-retention-period = "180d";
 
-      # Configure pull-through caching
-      pull.upstream = {
-        url = "https://cache.nixos.org";
-        public-key = "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=";
+      chunking = {
+        nar-size-threshold = 65536; # 64 KiB
+        min-size = 16384; # 16 KiB
+        avg-size = 65536; # 64 KiB
+        max-size = 262144; # 256 KiB
       };
     };
   };
+
+  # The public key of the server, for clients to use.
+  # This is a placeholder and will be populated manually after the first deploy.
+  # A better solution will be implemented with sops-nix later.
+  environment.etc."attic-public.key".text = "PLEASE_POPULATE_ME_MANUALLY";
 }
