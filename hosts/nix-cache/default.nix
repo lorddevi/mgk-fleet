@@ -13,7 +13,7 @@
     ../../modules/nixos/profiles/persistence.nix
 
     # Import the Attic server profile.
-    ../../modules/nixos/profiles/attic.nix
+    ../../modules/nixos/profiles/attic-server.nix
 
     # Import host-specific overrides
     ./nix-daemon.nix

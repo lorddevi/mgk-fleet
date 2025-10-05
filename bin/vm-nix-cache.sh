@@ -13,7 +13,7 @@ ISO_PATH="C:\Users\LordDevi\Downloads\nixos-minimal-25.05.809873.9a094440e02a-x8
 # The exact name of the host network adapter to bridge to.
 BRIDGE_ADAPTER_NAME="Marvell AQtion 10Gbit Network Adapter"
 # A 12-digit hex MAC address (no colons or hyphens)
-MAC_ADDRESS="389669328f9d"
+MAC_ADDRESS="B0BA309BEDD0"
 
 # VM Specs
 RAM_MB=8192

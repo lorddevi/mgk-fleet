@@ -85,10 +85,12 @@
       packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
         inputs.deploy-rs.packages.x86_64-linux.default
+        inputs.attic.packages.x86_64-linux.attic
         sops
         age
         jq
         git
+        openssl
       ];
     };
   };
