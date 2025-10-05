@@ -27,13 +27,6 @@ fi
 echo "Generating JWT secret..."
 openssl rand -base64 64 > "$JWT_SECRET_FILE"
 
-echo "Generating cache keypair..."
-attic keygen --private-key-file "$CACHE_KEY_FILE"
-
-PUBLIC_KEY_FILE="${CACHE_KEY_FILE}.pub"
-
 echo ""
-echo "✅ Successfully generated secrets:"
-echo "  - JWT Secret:       $JWT_SECRET_FILE"
-echo "  - Cache Private Key:  $CACHE_KEY_FILE"
-echo "  - Cache Public Key:   $PUBLIC_KEY_FILE"
+echo "✅ Successfully generated JWT secret:"
+echo "  - JWT Secret: $JWT_SECRET_FILE"

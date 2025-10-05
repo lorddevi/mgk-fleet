@@ -37,4 +37,7 @@
       };
     };
   };
+
+  # Install the attic client for administrative tasks on the server itself.
+  environment.systemPackages = [ pkgs.attic ];
 }
