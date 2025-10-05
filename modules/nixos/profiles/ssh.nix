@@ -10,6 +10,26 @@
     "d /persist/etc/ssh 0755 root root -"
   ];
 
+  # Link the persistent host keys to their standard location for compatibility.
+  mgk.persistence.links = [
+    {
+      destination = "/etc/ssh/ssh_host_ed25519_key";
+      source      = "/persist/etc/ssh/ssh_host_ed25519_key";
+    }
+    {
+      destination = "/etc/ssh/ssh_host_ed25519_key.pub";
+      source      = "/persist/etc/ssh/ssh_host_ed25519_key.pub";
+    }
+    {
+      destination = "/etc/ssh/ssh_host_rsa_key";
+      source      = "/persist/etc/ssh/ssh_host_rsa_key";
+    }
+    {
+      destination = "/etc/ssh/ssh_host_rsa_key.pub";
+      source      = "/persist/etc/ssh/ssh_host_rsa_key.pub";
+    }
+  ];
+
   services.openssh = {
     enable = true;
     # Set custom SSH port.

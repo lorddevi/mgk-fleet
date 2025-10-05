@@ -5,21 +5,17 @@
 { config, lib, pkgs, ... }:
 
 let
-  # 1. Get all defined datasets for the root pool.
+  # --- Auto-detection of bind mounts for ZFS datasets ---
   allRootDatasets = config.disko.devices.zpool."${config.networking.hostName}".datasets;
 
-  # 2. Filter for the datasets we want to auto-bind to a view under /persist.
   datasetsToBind = lib.filterAttrs (
     (name: value:
-      # This logic finds all datasets under `safe` that have a real mountpoint,
-      # excluding the /persist junk drawer itself and user home directories.
       value.mountpoint != null &&
       value.mountpoint != "/persist" &&
       lib.hasPrefix "safe/" name
     )
   ) allRootDatasets;
 
-  # 3. Generate a fileSystems entry for each dataset to be bound.
   bindMounts = lib.mapAttrs' (
     (name: value: {
       name = "/persist${value.mountpoint}";
@@ -31,19 +27,46 @@ let
     })
   ) datasetsToBind;
 
-  # 4. Generate tmpfiles.d rules to create the destination directories under /persist.
-  tmpfilesRules = lib.mapAttrsToList (
+  tmpfilesRulesForBindMounts = lib.mapAttrsToList (
     (name: value:
       "d ${name} 0755 root root -"
     )
   ) bindMounts;
 
+  # --- Generation of rules for declarative state linking ---
+  generatedLinkRules = lib.concatMap (link: [
+    # Rule to create the parent directory for the destination link
+    "d ${builtins.dirOf link.destination} - - - -"
+    # Rule to create the symbolic link itself
+    "L ${link.destination} - - - - ${link.source}"
+  ]) config.mgk.persistence.links;
+
 in
 {
-  config = {
-    # 2. Ensure directories exist and create the auto-generated bind mounts.
-    systemd.tmpfiles.rules = tmpfilesRules; # Add our generated rules for the bind mount destinations.
+  # --- Option Definition ---
+  options.mgk.persistence.links = lib.mkOption {
+    type = lib.types.listOf (lib.types.submodule {
+      options = {
+        source = lib.mkOption {
+          type = lib.types.str;
+          description = "The source of the link (the real file under /persist).";
+        };
+        destination = lib.mkOption {
+          type = lib.types.str;
+          description = "The destination of the link (the standard path on the rootfs).";
+        };
+      };
+    });
+    default = [];
+    description = "A list of files/directories to declaratively link from /persist to standard locations on the root filesystem.";
+  };
 
-    fileSystems = bindMounts; # Use our generated bind mounts.
+  # --- Configuration ---
+  config = {
+    # Add all generated tmpfiles.d rules together
+    systemd.tmpfiles.rules = tmpfilesRulesForBindMounts ++ generatedLinkRules;
+
+    # Create the auto-generated bind mounts for ZFS datasets
+    fileSystems = bindMounts;
   };
 }

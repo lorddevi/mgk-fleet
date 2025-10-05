@@ -38,7 +38,17 @@ Given the project's use of an ephemeral root filesystem, managing state that nee
 
 2.  **Automatic ZFS Datasets:** For directories of state (like `/var/log`), the `root-disk-profile.nix` module defines corresponding ZFS datasets under the `safe` parent dataset (e.g., `safe/var/log`). These datasets are automatically mounted at their correct locations on the root filesystem (e.g., `safe/var/log` is mounted to `/var/log`), making the persistence transparent to the system.
 
-3.  **Declarative Linking (Future):** For edge cases where a single file needs to be persisted, the future goal is to implement a declarative linking system. This will allow us to store a file in `/persist` and have the system automatically create a symbolic link to it from its expected location. This is detailed in the Roadmap.
+3.  **Declarative State Linking:** For cases where a service's state files are relocated directly into `/persist` via a NixOS option, this feature creates symbolic links from the standard filesystem path to the actual file location. This ensures compatibility with external tools. This is managed via the `mgk.persistence.links` option.
+
+    ```nix
+    # Example in ssh.nix
+    mgk.persistence.links = [
+      {
+        destination = "/etc/ssh/ssh_host_ed25519_key";
+        source      = "/persist/etc/ssh/ssh_host_ed25519_key";
+      }
+    ];
+    ```
 
 ## Secrets Management
 
@@ -207,6 +217,8 @@ To provision a new machine, follow this general workflow:
 4.  **Test the Build:** Before deploying, always run a test build to ensure the configuration is valid: `./bin/test-build new-server`.
 5.  **Deploy:** Boot the target machine into the NixOS installer. Once it has an IP address, run the Day-0 deployment script from your control node: `./bin/day0-deploy new-server <ip-address>`.
 
+> **A Note on Persistence:** When configuring new services, remember to choose the correct persistence method. If you use a NixOS option to relocate a service's state files directly into `/persist` (like we do for SSH keys), remember to also use the `mgk.persistence.links` option to create a symbolic link back to the standard path. This will ensure system-wide compatibility.
+
 ### Workflow Scripts
 
 The `bin/` directory contains several scripts to simplify common tasks:
@@ -241,25 +253,6 @@ To enhance the security and usability of secrets management with `sops-nix`, two
 
 *   **`decrypt-fleet` (Bulk Decryption):** While individual files can be easily edited via `sops <filename>`, this script will provide a simple command to decrypt all secret files at once into their plaintext versions. This is a convenience utility for situations where a user might need to work with multiple unencrypted files simultaneously for inspection or other ad-hoc tasks.
 
-### Declarative State Linking
-
-To improve compatibility with applications that expect files to exist in standard filesystem locations, a mechanism will be created to declaratively link state from the `/persist` directory back to the ephemeral root filesystem.
-
-**Problem:** The current persistence model correctly stores state (like SSH host keys in `/persist/etc/ssh`) and configures the primary service (the SSH daemon) to find it there. However, other applications or scripts that are unaware of this custom layout will fail if they look for the keys in the standard `/etc/ssh` directory.
-
-**Solution:** The `persistence.nix` module will be enhanced to accept a new option, likely a list of file paths. For each path in the list, the module will automatically create a symbolic link from the file's standard location on the root filesystem to its actual location under `/persist`.
-
-**Example Implementation:**
-1.  A new option, `services.mgk.persistence.links`, would be created.
-2.  In `common.nix`, this list would be populated:
-    ```nix
-    services.mgk.persistence.links = [
-      "/etc/ssh/ssh_host_ed25519_key"
-      "/etc/ssh/ssh_host_rsa_key"
-    ];
-    ```
-3.  The `persistence.nix` module would then generate the necessary `ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key` command or equivalent NixOS configuration, ensuring the links are always present.
-
 ### Comprehensive Health Checking System
 
 A suite of health checks will be developed to create a robust, automated testing framework. The primary goal is to verify that a freshly deployed system's actual state perfectly matches the intent of its declarative configuration. This system will be crucial for ensuring that changes to the NixOS modules have the desired effect and don't cause regressions. The ultimate vision is a fully automated test pipeline: create a new VM, perform a Day-0 deployment, and then execute the health check suite against the new machine.
@@ -286,11 +279,26 @@ Potential checks would include:
 
 To streamline the process of adding new hosts, a `hosts/template-host` directory will be created. This will serve as a golden template that can be copied to start a new host configuration. The workflow scripts (`day0-deploy`, `test-build`, etc.) will be updated to ignore this template directory when listing available hosts.
 
-### Project Portability
+### Project Portability & Central Configuration
 
-To make the project usable by other people and encourage contributions, a future goal is to abstract away all hardcoded, user-specific values. This includes usernames (`ld`), hostnames (`nixos-01`, `orthanc`), and potentially other personal information. The likely implementation will involve a central configuration file where a user can define these variables, which are then referenced throughout the rest of the NixOS configuration.
+To make the project usable by other people and encourage contributions, a future goal is to abstract away all hardcoded, user-specific values. This will be achieved by creating a central configuration file (e.g., `config.nix`). This file will allow a user to define key variables in one place, which are then referenced throughout the rest of the configuration.
 
-### Self-Healing Canary Generation Rollback
+Examples of values to be managed here include:
+*   Primary username (e.g., `ld`) and user details.
+*   The URL for the local Nix cache substituter.
+*   Hostnames and IP addresses, separating the definition from the implementation.
+
+### Secure Cache Signing Keys
+
+After the local `attic` cache is functional, a high-priority task will be to properly secure its signing keys. The private key, which is used to sign packages served by the cache, must be protected. This will involve integrating the key into the `sops-nix` workflow, ensuring it is encrypted at rest and only deployed securely to the `nix-cache` host.
+
+### Firewall Configuration
+
+A firewall will be implemented on all hosts to enforce a security policy. The chosen tool is `firewalld` to provide a familiar interface (`firewall-cmd`). The initial firewall configuration will need to account for ports already in use by the project:
+*   **All Hosts:** Allow incoming traffic on TCP port `42042` for SSH.
+*   **`nix-cache` Host:** Allow incoming traffic on TCP port `8080` for the `attic` cache server.
+
+### Create Host Template
 
 For an even higher level of resilience, a future goal is to implement a "canary" workflow that allows a machine to automatically heal itself from a bad update that only manifests after a reboot. This is designed to solve the problem of post-reboot health checks.
 
