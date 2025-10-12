@@ -10,14 +10,11 @@
     # Import the common configuration shared by all hosts.
     ../common/default.nix
 
+    # This machine IS a base server.
+    ../../modules/nixos/roles/base-server.nix
+
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
-
-    # Import shared profiles.
-    ../../modules/nixos/profiles/ssh.nix
-    ../../modules/nixos/profiles/network.nix
-    ../../modules/nixos/profiles/root-disk-profile.nix
-    ../../modules/nixos/profiles/persistence.nix
   ];
 
   # --- Host-specific Networking ---

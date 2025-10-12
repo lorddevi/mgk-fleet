@@ -195,6 +195,40 @@ To keep the configuration organized, we follow a core principle that separates s
 
 *   **`modules/`**: This directory is a library of **dynamic** or abstracting modules. These are the "smart tools" of the repository, often containing conditional logic, custom functions, or defining their own options to generate complex configurations from simple inputs (e.g., `root-disk-profile.nix`). They define *how* a feature is implemented.
 
+#### Roles & Profiles Pattern
+
+To ensure configurations are modular, reusable, and easy to understand, this project uses a `roles` and `profiles` pattern with a strict, one-way dependency graph. This allows us to compose a host's final configuration from multiple, small, single-purpose building blocks.
+
+**The Hierarchy:**
+
+1.  **Profiles (`modules/nixos/profiles/`):** These are the smallest building blocks. A profile configures one specific, self-contained aspect of a system. They are further divided into two types:
+    *   **Service Profiles (`profiles/services/`):** Configures a single, specific daemon or application (e.g., `ssh.nix`, `nginx.nix`).
+    *   **Feature Profiles (`profiles/features/`):** Configures a broader, cross-cutting *capability*. This might involve combining multiple service profiles (e.g., a `lamp-stack` feature) or applying a set of related system settings and policies (e.g., a `security-hardening` feature that sets kernel parameters and installs auditing tools).
+
+2.  **Roles (`modules/nixos/roles/`):** A role defines a high-level identity for a machine. Its only job is to import the specific set of `feature` and `service` profiles required to fulfill that identity.
+
+3.  **Hosts (`hosts/`):** The final host configuration is composed by importing one or **more roles**. This is the top-level "integrator" that assembles the final machine from the building blocks we've defined.
+
+**Key Principles:**
+
+*   **Multi-Role by Design:** A host can, and often will, have multiple roles assigned to it. This allows for maximum flexibility and composition. For example, a single machine can be both a `dhcp-server` and a `dns-server` by simply importing both roles.
+    ```nix
+    # In a host's default.nix
+    imports = [
+      ../../modules/nixos/roles/dhcp-server.nix
+      ../../modules/nixos/roles/dns-server.nix
+      # ... other profiles
+    ];
+    ```
+
+*   **Strict One-Way Dependency:** The dependency graph is always `host` -> `role` -> `profile`. A profile should **never** depend on a role or another profile from a different category. This prevents circular dependencies and keeps the logic clean.
+
+*   **Configuration & Overrides:**
+    *   Profiles should be self-contained. For example, the `ssh.nix` profile should not only configure the `sshd` service but also declare the firewall ports it needs using mergeable options like `networking.firewall.allowedTCPPorts`.
+    *   If a host needs to customize a setting from an imported role or profile, it should do so directly in its own `default.nix`. NixOS's module priority system ensures that the host's specific definition will always win.
+
+*   **The `base` Profile:** A special profile, `modules/nixos/profiles/base.nix`, exists to define the absolute minimum configuration that every single machine in the fleet must have. **Every role must import this `base.nix` profile.**
+
 ### Directory Purpose
 
 *   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
@@ -269,6 +303,9 @@ Potential checks would include:
     *   Check that the ephemeral root filesystem (`/`) is a ZFS clone originating from the correct snapshot.
     *   Scan the filesystem for any dangling symbolic links.
     *   Validate that permissions and ownership on critical persistent directories (like user homes) are correct.
+
+*   **Convention Checks:**
+    *   Verify that for every host, its directory name under `hosts/` matches the `networking.hostname` value set in its configuration.
 
 *   **Networking Checks:**
     *   Confirm the host has the correct static IP address, subnet, and gateway.

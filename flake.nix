@@ -36,49 +36,7 @@
   outputs = { self, nixpkgs, sops-nix, ... }@inputs:
   {
     # == NixOS Systems ==
-    # This is the main output that defines all the machines in the fleet.
-    nixosConfigurations = {
-      nixos-01 = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = { inherit inputs; }; # Pass all flake inputs to modules
-        modules = [
-          # Import the main configuration for this host.
-          ./hosts/nixos-01/default.nix
-
-          # Import the NixOS modules for the tools we use.
-          inputs.home-manager.nixosModules.default
-          inputs.disko.nixosModules.default
-        ];
-      };
-
-      orthanc = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = { inherit inputs; }; # Pass all flake inputs to modules
-        modules = [
-          # Import the main configuration for this host.
-          ./hosts/orthanc/default.nix
-
-          # Import the NixOS modules for the tools we use.
-          inputs.home-manager.nixosModules.default
-          inputs.disko.nixosModules.default
-        ];
-      };
-
-      nix-cache = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = { inherit inputs; }; # Pass all flake inputs to modules
-        modules = [
-          # Import the main configuration for this host.
-          ./hosts/nix-cache/default.nix
-
-          # Import the NixOS modules for the tools we use.
-          inputs.home-manager.nixosModules.default
-          inputs.disko.nixosModules.default
-          inputs.sops-nix.nixosModules.sops
-          inputs.attic.nixosModules.atticd
-        ];
-      };
-    };
+    nixosConfigurations = import ./lib/hosts.nix { inherit nixpkgs inputs; };
 
     # == devShell for the control node ==
     devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {
