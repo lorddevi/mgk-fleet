@@ -198,7 +198,7 @@ To keep the configuration organized, we follow a core principle that separates s
 ### Directory Purpose
 
 *   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
-*   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host has its own directory (e.g., `nixos-01/`) and imports the base configuration from the special `common/` directory.
+*   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host has its own directory (e.g., `nixos-01/`) and imports the base configuration from the special `common/` directory. Host-specific secrets, such as the `machine-id`, should be stored within a `secrets/` subdirectory (e.g., `hosts/nixos-01/secrets/machine-id`).
 *   **`secrets/`**: Holds encrypted secret files managed by `sops-nix`. This allows secrets to be version-controlled safely.
 *   **`overlays/`**: A directory for Nix Overlays, which are used to modify or add packages to the main `nixpkgs` package set. This is for advanced package customization.
 *   **`modules/`**: The library of all reusable, dynamic configuration logic.
@@ -245,9 +245,13 @@ While `nixos-anywhere` handles the initial install, ongoing "Day N" management w
 *   **Granular Profile Updates:** Deploying user-level applications without requiring a full system rebuild.
 *   **Automatic Rollbacks:** Using `deploy-rs`'s health check feature to automatically roll back a machine if an update fails.
 
-### Secrets Management Workflow Scripts
+### Secrets Management & Workflow Scripts
 
-To enhance the security and usability of secrets management with `sops-nix`, two helper scripts will be developed.
+To enhance the security and usability of secrets management with `sops-nix`, a full workflow will be implemented. This quest involves several sub-goals:
+
+*   **Standardize Secret Locations:** All host-specific secrets will be standardized to live within a `secrets/` subdirectory for that host (e.g., refactoring `hosts/nixos-01/machine-id` to `hosts/nixos-01/secrets/machine-id`).
+
+*   **Pre-generation of SSH Keys (Sub-quest):** A new script, `bin/gen-ssh-host-keys.sh`, will be created to pre-generate persistent SSH host keys for a given host, storing them in its secrets directory. This aligns with our principle of pre-generating secrets before deployment.
 
 *   **`encrypt-fleet` (Secrets Linter):** This script will act as a critical pre-commit or pre-push safety check. Instead of just encrypting files, its primary role is to validate the repository's security posture. It will read a manifest of all files that are supposed to be encrypted and verify that they are, warning the user if any are in a plaintext state. It will also scan for sensitive unencrypted files that should not be committed (like the raw `age.key`) and ensure the `.gitignore` file is correctly configured to protect secrets. This provides a powerful safety net against accidentally exposing sensitive data.
 
