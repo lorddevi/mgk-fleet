@@ -64,7 +64,7 @@ The standard workflow for editing a secret is to use the command `sops <filename
 
 ## ZFS Layout
 
-This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/base/root-disk-profile.nix` module.
+This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/common/root-disk-profile.nix` module.
 
 ```
 <hostname>/
@@ -177,10 +177,10 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 ├── modules/
 │   ├── nixos/
 │   │   ├── roles/
-│   │   │   └── base-server.nix
+│   │   │   └── common.nix
 │   │   ├── profiles/
-│   │   │   ├── base/
-│   │   │   │   ├── base.nix
+│   │   │   ├── common/
+│   │   │   │   ├── default.nix
 │   │   │   │   └── ...
 │   │   │   ├── features/
 │   │   │   │   └── ...
@@ -232,7 +232,7 @@ To ensure configurations are modular, reusable, and easy to understand, this pro
     *   Profiles should be self-contained. For example, the `ssh.nix` profile should not only configure the `sshd` service but also declare the firewall ports it needs using mergeable options like `networking.firewall.allowedTCPPorts`.
     *   If a host needs to customize a setting from an imported role or profile, it should do so directly in its own `default.nix`. NixOS's module priority system ensures that the host's specific definition will always win.
 
-*   **The `base` Profile:** A special profile, located in `modules/nixos/profiles/base/`, defines the absolute minimum configuration that every single machine in the fleet must have. Its entrypoint, `base.nix`, imports various modules to establish this foundational configuration. **Every role must import this `base` profile.**
+*   **The `common` Profile:** A special profile, located in `modules/nixos/profiles/common/`, defines the absolute minimum configuration that every single machine in the fleet must have. Its entrypoint, `default.nix`, imports various modules to establish this foundational configuration. **Every role must import this `common` profile.**
 
 ### Directory Purpose
 

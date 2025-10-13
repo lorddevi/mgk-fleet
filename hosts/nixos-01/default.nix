@@ -10,8 +10,8 @@
     # Import the common configuration shared by all hosts.
     ../common/default.nix
 
-    # This machine IS a base server.
-    ../../modules/nixos/roles/base-server.nix
+    # This machine IS a common server.
+    ../../modules/nixos/roles/common.nix
 
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix

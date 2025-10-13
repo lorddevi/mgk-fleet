@@ -8,6 +8,6 @@
 }:
 {
   imports = [
-    (import ../../nixos/profiles/base/base.nix { inherit inputs; })
+    (import ../profiles/common { inherit inputs; })
   ];
 }
