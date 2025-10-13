@@ -46,5 +46,5 @@
   system.stateVersion = "24.05";
 
   # Set the machine-id from a local file.
-  environment.etc."machine-id".text = builtins.readFile ./machine-id;
+  environment.etc."machine-id".text = builtins.readFile ./secrets/machine-id;
 }

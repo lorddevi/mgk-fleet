@@ -1,4 +1,4 @@
-# hosts/nixos-01/default.nix
+# /hosts/nixos-01/default.nix
 #
 # This is the main configuration file for the host 'nixos-01'.
 # It imports all the necessary modules and provides host-specific settings.
