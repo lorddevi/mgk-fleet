@@ -1,22 +1,20 @@
+# hosts/nix-cache/default.nix
+#
+# This is the main configuration file for the host 'nix-cache'.
+# It imports all the necessary modules and provides host-specific settings.
+
+{ config, pkgs, lib, ... }:
+
 {
   imports = [
     # Import the common configuration shared by all hosts.
     ../common/default.nix
 
+    # This machine IS a base server.
+    ../../modules/nixos/roles/base-server.nix
+
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
-
-    # Import shared profiles.
-    ../../modules/nixos/profiles/ssh.nix
-    ../../modules/nixos/profiles/network.nix
-    ../../modules/nixos/profiles/root-disk-profile.nix
-    ../../modules/nixos/profiles/persistence.nix
-
-    # Import the Attic server profile.
-    ../../modules/nixos/profiles/attic-server.nix
-
-    # Import host-specific overrides
-    ./nix-daemon.nix
   ];
 
   # --- Host-specific Networking ---
@@ -30,6 +28,8 @@
   };
 
   # --- Home Manager ---
+  # Enable home-manager and tell it which users to manage.
+  # The actual configuration for each user is imported from the modules directory.
   home-manager.users = {
     ld = import ../../modules/home-manager/ld/default.nix;
     root = import ../../modules/home-manager/root/default.nix;
@@ -40,6 +40,9 @@
   boot.loader.efi.canTouchEfiVariables = true;
   networking.hostName = "nix-cache";
 
+  # This value determines the NixOS release from which the default
+  # settings for stateful data, like file locations and database versions,
+  # are derived. It's required and should be updated periodically.
   # Set the machine-id from a local file.
   environment.etc."machine-id".text = builtins.readFile ./machine-id;
 
