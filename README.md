@@ -301,8 +301,6 @@ While `nixos-anywhere` handles the initial install, ongoing "Day N" management w
 
 To enhance the security and usability of secrets management with `sops-nix`, a full workflow will be implemented. This quest involves several sub-goals:
 
-*   **Standardize Secret Locations:** All host-specific secrets will be standardized to live within a `secrets/` subdirectory for that host (e.g., refactoring `hosts/nixos-01/machine-id` to `hosts/nixos-01/secrets/machine-id`).
-
 *   **Pre-generation of SSH Keys (Sub-quest):** A new script, `bin/gen-ssh-host-keys.sh`, will be created to pre-generate persistent SSH host keys for a given host, storing them in its secrets directory. This aligns with our principle of pre-generating secrets before deployment.
 
 *   **Secure Attic Keys:** The JWT secret and public key for the `attic` cache server will be securely managed, likely via `sops-nix`.
@@ -355,13 +353,13 @@ A firewall will be implemented on all hosts to enforce a security policy. The ch
 *   **All Hosts:** Allow incoming traffic on TCP port `42042` for SSH.
 *   **`nix-cache` Host:** Allow incoming traffic on TCP port `8080` for the `attic` cache server.
 
-### Standardize Script Naming
-
-All scripts in the `bin/` directory will be renamed to remove the `.sh` file extension, ensuring a consistent and cleaner command-line interface.
-
 ### Refactor SSH Service Module
 
 The `ssh.nix` profile will be refactored and moved to `modules/nixos/profiles/services/ssh-server.nix`. This aligns with the `Roles & Profiles Pattern` by explicitly defining it as a service and placing it in the correct directory. References to `ssh.nix` in the documentation will also be updated to `ssh-server.nix` during this refactoring step. **Crucially, `base.nix` will need to be updated to import the SSH service module from its new location.**
+
+### Package Management Strategy
+
+Develop a comprehensive strategy for package management across the fleet. This will involve clarifying the roles of different configuration locations for packages, such as `hosts/common/pkgs-base.nix`, `modules/nixos/profiles/base/packages.nix`, and Home Manager. The goal is to minimize the number of places where packages are defined, ensure consistency, and clearly distinguish between system-wide tools, base system packages, and user-specific workflow tools (e.g., `vim` vs. `git`).
 
 ### Automatic Rollback Canary Service
 
