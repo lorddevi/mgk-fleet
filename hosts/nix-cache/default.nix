@@ -44,7 +44,7 @@
   # settings for stateful data, like file locations and database versions,
   # are derived. It's required and should be updated periodically.
   # Set the machine-id from a local file.
-  environment.etc."machine-id".text = builtins.readFile ./machine-id;
+  environment.etc."machine-id".text = builtins.readFile ./secrets/machine-id;
 
   system.stateVersion = "24.05";
 }
