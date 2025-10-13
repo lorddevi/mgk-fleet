@@ -9,7 +9,7 @@ The name is a combination of "MGK," a personal project brand, and "Fleet," refer
 ## Core Goals
 
 *   **Declarative Management:** Every aspect of a machine's configuration, from disk partitioning to installed software, will be defined as code in this repository.
-*   **Automated Installation (Day 0):** Provide a robust, repeatable system for installing NixOS on new hardware from scratch.
+*   **Automated Installation (Day 0):** Provide a robust, repeatable system for installing NixOS on new bare-metal machines or virtual machines from scratch.
 *   **Centralized Fleet Management (Day N):** Push updates to the entire fleet (or subsets of it) from this single repository, without needing to manually log in to each machine.
 *   **Reproducibility:** Combine the power of NixOS generations for atomic software rollbacks and ZFS snapshots for atomic data rollbacks.
 *   **Impermanence:** Configure systems with an "ephemeral root," where the core OS is reset to a pristine, known-good state on every boot, with persistent data mounted into specific locations.
@@ -36,7 +36,7 @@ Given the project's use of an ephemeral root filesystem, managing state that nee
 
 1.  **Declarative Configuration:** The preferred method. Whenever possible, use a NixOS option to tell a service where to store its persistent data. The `persistence.nix` module uses this for SSH host keys, explicitly setting their path to `/persist/etc/ssh`. This is the cleanest and most integrated approach.
 
-2.  **Automatic ZFS Datasets:** For directories of state (like `/var/log`), the `root-disk-profile.nix` module defines corresponding ZFS datasets under the `safe` parent dataset (e.g., `safe/var/log`). These datasets are automatically mounted at their correct locations on the root filesystem (e.g., `safe/var/log` is mounted to `/var/log`), making the persistence transparent to the system.
+2.  **Automatic ZFS Datasets:** For directories of state (like `/var/log`), the `root-disk-profile.nix` module defines corresponding ZFS datasets under the `safe` parent dataset (e.g., `safe/var/log`). These datasets are automatically mounted at their correct locations on the root filesystem (e.g., `safe/var/log` is mounted to `/var/log`). Crucially, the `persistence.nix` module then creates a reverse bind mount from `/var/log` to `/persist/var/log`. This ensures that all persisted data is also represented under the `/persist` directory, acting as a "junk drawer" or central reference point for future tooling and auditing to easily identify all persistent state on the system.
 
 3.  **Declarative State Linking:** For cases where a service's state files are relocated directly into `/persist` via a NixOS option, this feature creates symbolic links from the standard filesystem path to the actual file location. This ensures compatibility with external tools. This is managed via the `mgk.persistence.links` option.
 
@@ -58,15 +58,13 @@ This project uses `sops-nix` to manage secrets, allowing them to be safely store
 
 The security model is based on a two-tiered key hierarchy:
 1.  **Master GPG Key:** A personal GPG key (stored outside the repository) is the master key that has permission to decrypt all secrets.
-2.  **Per-Repo Age Key:** An `age` key is generated for this repository. Its private key is encrypted with the master GPG key and stored in the repository as `secrets/age.key.asc`.
-
-This setup allows `sops-nix` to use the `age` key to encrypt and decrypt secrets on a file-by-file basis during deployment.
+2.  **Age Key:** An `age` keypair is generated specifically for this repository. The **private key** is encrypted using the **Master GPG Key** and stored in the repository as `secrets/age.key.asc`. This encrypted `age` private key is then used by `sops-nix` to encrypt and decrypt other secrets within the repository. This allows the repository to be shared while keeping secrets secure, as only someone with access to the Master GPG Key can decrypt the `age` private key, and thus access other secrets.
 
 The standard workflow for editing a secret is to use the command `sops <filename>`, which will decrypt the file, open it in your default editor, and automatically re-encrypt it upon saving. A planned `encrypt-fleet` script (detailed in the Roadmap) will serve as a pre-push safety check to ensure no unencrypted secrets are ever committed.
 
 ## ZFS Layout
 
-This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/root-disk-profile.nix` module.
+This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/base/root-disk-profile.nix` module.
 
 ```
 <hostname>/
@@ -123,7 +121,7 @@ There are two primary ways packages are managed, depending on their purpose.
 
 #### System-Wide Packages (NixOS Modules)
 
-These are packages that are essential to the machine's function or need to be available to all users.
+These are packages that are essential to the machine's function or need to be available to all users. They are typically managed within **Service Profiles** (`modules/nixos/profiles/services/`) for individual applications or **Feature Profiles** (`modules/nixos/profiles/features/`) for broader capabilities.
 
 *   **When to use:**
     *   System services and daemons (e.g., `openssh`, a web server).
@@ -161,28 +159,35 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 ```
 /
 ├── flake.nix
+├── lib/
+│   └── hosts.nix
 ├── README.md
 ├── bin/
-│   ├── day0-deploy
-│   ├── explore-config
 │   └── ...
 ├── secrets/
 │   └── age.key.asc
 ├── hosts/
 │   ├── nixos-01/
 │   │   ├── default.nix
-│   │   └── disk.nix
+│   │   ├── disk.nix
+│   │   └── secrets/
+│   │       └── machine-id
 │   └── common/
-│       ├── default.nix
-│       ├── users.nix
 │       └── ...
 ├── modules/
 │   ├── nixos/
-│   │   └── profiles/
-│   │       └── root-disk-profile.nix
+│   │   ├── roles/
+│   │   │   └── base-server.nix
+│   │   ├── profiles/
+│   │   │   ├── base/
+│   │   │   │   ├── base.nix
+│   │   │   │   └── ...
+│   │   │   ├── features/
+│   │   │   │   └── ...
+│   │   │   └── services/
+│   │   │       └── ...
 │   └── home-manager/
-│       ├── ld/
-│       └── root/
+│       └── ...
 └── overlays/
     └── default.nix
 ```
@@ -193,7 +198,7 @@ To keep the configuration organized, we follow a core principle that separates s
 
 *   **`hosts/common/`**: This directory contains collections of **static** base settings that are shared across all hosts. These are simple, direct assignments of values to standard NixOS options (e.g., lists of users, localization settings, base packages). They define *what* the base configuration is.
 
-*   **`modules/`**: This directory is a library of **dynamic** or abstracting modules. These are the "smart tools" of the repository, often containing conditional logic, custom functions, or defining their own options to generate complex configurations from simple inputs (e.g., `root-disk-profile.nix`). They define *how* a feature is implemented.
+*   **`modules/`**: This directory is a library of reusable configuration modules. It houses the `roles` and `profiles` (which include `features` and `services`) that define how different aspects of the system are configured. These modules are designed to be self-contained and can range from simple static configurations to complex, dynamic logic.
 
 #### Roles & Profiles Pattern
 
@@ -207,7 +212,7 @@ To ensure configurations are modular, reusable, and easy to understand, this pro
 
 2.  **Roles (`modules/nixos/roles/`):** A role defines a high-level identity for a machine. Its only job is to import the specific set of `feature` and `service` profiles required to fulfill that identity.
 
-3.  **Hosts (`hosts/`):** The final host configuration is composed by importing one or **more roles**. This is the top-level "integrator" that assembles the final machine from the building blocks we've defined.
+3.  **Hosts (`hosts/`):** The final host configuration is composed by importing one or **more roles**, and can optionally import individual **feature** or **service** profiles directly to customize its capabilities further. This is the top-level "integrator" that assembles the final machine from the building blocks we've defined.
 
 **Key Principles:**
 
@@ -227,10 +232,11 @@ To ensure configurations are modular, reusable, and easy to understand, this pro
     *   Profiles should be self-contained. For example, the `ssh.nix` profile should not only configure the `sshd` service but also declare the firewall ports it needs using mergeable options like `networking.firewall.allowedTCPPorts`.
     *   If a host needs to customize a setting from an imported role or profile, it should do so directly in its own `default.nix`. NixOS's module priority system ensures that the host's specific definition will always win.
 
-*   **The `base` Profile:** A special profile, `modules/nixos/profiles/base.nix`, exists to define the absolute minimum configuration that every single machine in the fleet must have. **Every role must import this `base.nix` profile.**
+*   **The `base` Profile:** A special profile, located in `modules/nixos/profiles/base/`, defines the absolute minimum configuration that every single machine in the fleet must have. Its entrypoint, `base.nix`, imports various modules to establish this foundational configuration. **Every role must import this `base` profile.**
 
 ### Directory Purpose
 
+*   **`lib/`**: Contains Nix helper functions that provide automation and simplify the main `flake.nix` file. `lib/hosts.nix` dynamically generates all host configurations.
 *   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
 *   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host has its own directory (e.g., `nixos-01/`) and imports the base configuration from the special `common/` directory. Host-specific secrets, such as the `machine-id`, should be stored within a `secrets/` subdirectory (e.g., `hosts/nixos-01/secrets/machine-id`).
 *   **`secrets/`**: Holds encrypted secret files managed by `sops-nix`. This allows secrets to be version-controlled safely.
@@ -267,10 +273,22 @@ The `bin/` directory contains several scripts to simplify common tasks:
     *   *Syntax:* `./bin/test-build <hostname>`
 *   **`vm-nixos-01.sh`**: A helper script to create and destroy the `nixos-01` VirtualBox VM used for testing.
     *   *Syntax:* `./bin/vm-nixos-01.sh [--create|--destroy]`
+*   **`vm-nix-cache.sh`**: A helper script to create and destroy the `nix-cache` VirtualBox VM used for the binary cache server.
+    *   *Syntax:* `./bin/vm-nix-cache.sh [--create|--destroy]`
 
 ## Roadmap
 
 This section outlines future goals and advanced features to be implemented in MGK Fleet.
+
+### Implement Local Binary Cache
+
+To solve for slow deployment times caused by re-downloading packages, a local binary cache will be implemented using `attic`. This is a high-priority quest broken into several stages:
+1.  Deploy a basic, functional `attic` server.
+2.  Configure clients to use the cache and verify functionality.
+3.  Develop a workflow to populate the cache.
+4.  (Future) Enhance the backend with PostgreSQL and S3 storage.
+
+More details on this quest can be found in the `QUEST-BINARY-CACHE.md` document.
 
 ### Day-N Fleet Management (`deploy-rs`)
 
@@ -286,6 +304,8 @@ To enhance the security and usability of secrets management with `sops-nix`, a f
 *   **Standardize Secret Locations:** All host-specific secrets will be standardized to live within a `secrets/` subdirectory for that host (e.g., refactoring `hosts/nixos-01/machine-id` to `hosts/nixos-01/secrets/machine-id`).
 
 *   **Pre-generation of SSH Keys (Sub-quest):** A new script, `bin/gen-ssh-host-keys.sh`, will be created to pre-generate persistent SSH host keys for a given host, storing them in its secrets directory. This aligns with our principle of pre-generating secrets before deployment.
+
+*   **Secure Attic Keys:** The JWT secret and public key for the `attic` cache server will be securely managed, likely via `sops-nix`.
 
 *   **`encrypt-fleet` (Secrets Linter):** This script will act as a critical pre-commit or pre-push safety check. Instead of just encrypting files, its primary role is to validate the repository's security posture. It will read a manifest of all files that are supposed to be encrypted and verify that they are, warning the user if any are in a plaintext state. It will also scan for sensitive unencrypted files that should not be committed (like the raw `age.key`) and ensure the `.gitignore` file is correctly configured to protect secrets. This provides a powerful safety net against accidentally exposing sensitive data.
 
@@ -329,19 +349,23 @@ Examples of values to be managed here include:
 *   The URL for the local Nix cache substituter.
 *   Hostnames and IP addresses, separating the definition from the implementation.
 
-### Secure Cache Signing Keys
-
-After the local `attic` cache is functional, a high-priority task will be to properly secure its signing keys. The private key, which is used to sign packages served by the cache, must be protected. This will involve integrating the key into the `sops-nix` workflow, ensuring it is encrypted at rest and only deployed securely to the `nix-cache` host.
-
 ### Firewall Configuration
 
 A firewall will be implemented on all hosts to enforce a security policy. The chosen tool is `firewalld` to provide a familiar interface (`firewall-cmd`). The initial firewall configuration will need to account for ports already in use by the project:
 *   **All Hosts:** Allow incoming traffic on TCP port `42042` for SSH.
 *   **`nix-cache` Host:** Allow incoming traffic on TCP port `8080` for the `attic` cache server.
 
-### Create Host Template
+### Standardize Script Naming
 
-For an even higher level of resilience, a future goal is to implement a "canary" workflow that allows a machine to automatically heal itself from a bad update that only manifests after a reboot. This is designed to solve the problem of post-reboot health checks.
+All scripts in the `bin/` directory will be renamed to remove the `.sh` file extension, ensuring a consistent and cleaner command-line interface.
+
+### Refactor SSH Service Module
+
+The `ssh.nix` profile will be refactored and moved to `modules/nixos/profiles/services/ssh-server.nix`. This aligns with the `Roles & Profiles Pattern` by explicitly defining it as a service and placing it in the correct directory. References to `ssh.nix` in the documentation will also be updated to `ssh-server.nix` during this refactoring step. **Crucially, `base.nix` will need to be updated to import the SSH service module from its new location.**
+
+### Automatic Rollback Canary Service
+
+For an even higher level of resilience, a future goal is to implement a "canary" workflow that allows a machine to automatically heal itself from a bad update that only manifests after a reboot. This is designed to solve the problem of post-reboot health checks, extending the automatic rollback capabilities inspired by `deploy-rs`.
 
 The proposed architecture is:
 
@@ -370,9 +394,9 @@ This is an advanced evolution of the impermanence model. The goal is to apply th
 
 Instead of mounting `<hostname>/persist/home/ld` as a single persistent home directory, it would become a non-mounted container for more granular datasets. Each piece of data to be kept is given its own dataset and mountpoint.
 
-*   `.../persist/home/ld/documents` -> mounted at `/home/ld/Documents`
-*   `.../persist/home/ld/projects` -> mounted at `/home/ld/Projects`
-*   `.../persist/home/ld/ssh_config` -> mounted at `/home/ld/.ssh`
+*   `.../user/home/ld/documents` -> mounted at `/home/ld/Documents`
+*   `.../user/home/ld/projects` -> mounted at `/home/ld/Projects`
+*   `.../user/home/ld/ssh_config` -> mounted at `/home/ld/.ssh`
 
 The `/home/ld` directory itself would be ephemeral. Any file not explicitly placed on a persistent dataset would be wiped away on reboot.
 

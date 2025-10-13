@@ -80,6 +80,8 @@ This is the step-by-step plan to achieve a functional basic cache and connect cl
 7.  **Final Verification:**
     *   The user will re-deploy `nixos-01` with `mgk.cache.enable = true;` set. This deployment should be significantly faster, proving the cache is working as intended.
 
+8.  **Document New Scripts:** Add entries for `bin/gen-attic-jwt.sh` and `bin/fetch-attic-key.sh` to the "Workflow Scripts" section of the main `README.md`.
+
 ## 5. References
 
 This section contains a list of URLs with official documentation and community resources related to `attic`. These can be used to restore context on the tool's features and intended usage.
