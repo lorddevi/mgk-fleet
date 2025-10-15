@@ -13,6 +13,9 @@
     # This machine IS a common server.
     ../../modules/nixos/roles/common.nix
 
+    # This machine IS a binary cache server.
+    ../../modules/nixos/roles/nix-cache.nix
+
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
   ];
@@ -26,6 +29,9 @@
     gateway = "10.1.0.1";
     dns = [ "1.1.1.1" ];
   };
+
+  # Provide the JWT secret file to the attic service module.
+  mgk.services.attic.secretFile = ./secrets/attic-server.jwt;
 
   # --- Home Manager ---
   # Enable home-manager and tell it which users to manage.

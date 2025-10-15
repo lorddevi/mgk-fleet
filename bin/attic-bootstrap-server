@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This script performs the initial, idempotent setup of the Attic server.
+# It creates the admin token, logs in, and creates and configures the main cache.
+
+# This script must run as the 'atticd' user to have correct permissions on the state directory.
+if [ "$(whoami)" != "atticd" ]; then
+    echo "This script needs to run as the 'atticd' user. Re-executing with sudo..."
+    # Re-execute the script with all its arguments as the atticd user.
+    exec sudo -u atticd -- "$0" "$@"
+fi
+
+# --- Configuration ---
+CACHE_NAME="master"
+TOKEN_SUBJECT="ld"
+TOKEN_FILENAME="${TOKEN_SUBJECT}-${CACHE_NAME}.token"
+
+TOKEN_DIR="/persist/etc/attic"
+TOKEN_PATH="${TOKEN_DIR}/${TOKEN_FILENAME}"
+
+LINK_DIR="/etc/attic"
+LINK_PATH="${LINK_DIR}/${TOKEN_FILENAME}"
+
+SERVER_ALIAS="nix-cache"
+SERVER_ENDPOINT="http://127.0.0.1:8080"
+CACHE_PRIORITY=1
+
+ATTICADM_BIN="/nix/var/nix/profiles/system/sw/bin/atticadm"
+ATTIC_BIN="/nix/var/nix/profiles/system/sw/bin/attic"
+
+# This is the path to the configuration file that the atticd service uses.
+# NOTE: This is hardcoded for now to simplify manual testing, as systemctl
+# cannot be queried from the non-session environment created by `sudo -u`.
+CHECKED_CONFIG_FILE="/nix/store/gpls7n0xhhg8l1jc2hb8vq50ghbimdrb-checked-attic-server.toml"
+
+# --- Script ---
+echo "--- Starting Attic Server Bootstrap (running as $(whoami)) ---"
+
+# 1. Create Directories
+# Note: The root user must create these directories before this script is run as 'atticd'.
+# This script assumes the directories exist.
+
+# 2. Generate Admin Token
+if [ ! -f "$TOKEN_PATH" ]; then
+    echo "Admin token not found. Generating new token..."
+    # Set the environment variable directly for the atticadm command.
+    TOKEN=$(ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=$(cut -d= -f2 < /etc/atticd.env) \
+      $ATTICADM_BIN -f "$CHECKED_CONFIG_FILE" make-token --sub "$TOKEN_SUBJECT" --validity "10y" \
+      --pull "*" --push "*" --delete "*" --create-cache "*" \
+      --configure-cache "*" --configure-cache-retention "*" --destroy-cache "*")
+    echo "$TOKEN" > "$TOKEN_PATH"
+    echo "Successfully created admin token at ${TOKEN_PATH}"
+else
+    echo "Admin token already exists at ${TOKEN_PATH}. Skipping generation."
+fi
+
+# 3. Create Symlink
+# This also must be done by root.
+
+# 4. Log In to Attic Client
+echo "Logging in to attic client as subject '${TOKEN_SUBJECT}'..."
+$ATTIC_BIN login "$SERVER_ALIAS" "$SERVER_ENDPOINT" "$(cat "$TOKEN_PATH")"
+
+# 5. Create Cache
+if ! $ATTIC_BIN cache info "$CACHE_NAME" > /dev/null 2>&1; then
+    echo "Cache '${CACHE_NAME}' not found. Creating it..."
+    $ATTIC_BIN cache create "$CACHE_NAME"
+else
+    echo "Cache '${CACHE_NAME}' already exists. Skipping creation."
+fi
+
+# 6. Configure Cache Publicity and Priority
+CACHE_INFO=$($ATTIC_BIN cache info "$CACHE_NAME")
+
+IS_PUBLIC=$(echo "$CACHE_INFO" | awk '/Public:/ {print $2}')
+CURRENT_PRIORITY=$(echo "$CACHE_INFO" | awk '/Priority:/ {print $2}')
+
+if [ "$IS_PUBLIC" = "false" ]; then
+    echo "Cache '${CACHE_NAME}' is not public. Setting to public..."
+    $ATTIC_BIN cache configure --public "$CACHE_NAME"
+else
+    echo "Cache '${CACHE_NAME}' is already public."
+fi
+
+if [ "$CURRENT_PRIORITY" -ne "$CACHE_PRIORITY" ]; then
+    echo "Cache priority is not ${CACHE_PRIORITY}. Setting priority..."
+    $ATTIC_BIN cache configure --priority "$CACHE_PRIORITY" "$CACHE_NAME"
+else
+    echo "Cache priority is already set to ${CACHE_PRIORITY}."
+fi
+
+echo "--- Attic Server Bootstrap Complete ---"
