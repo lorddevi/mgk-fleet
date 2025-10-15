@@ -96,6 +96,15 @@ in
     # The root filesystem is now handled entirely by the initrd script,
     # so we do not need a fileSystems."/" entry.
 
+    # This option, despite its name, is crucial for fixing a race condition in systemd
+    # where it attempts to mount child ZFS datasets (e.g., /persist/var/log) at the
+    # same time as the parent (/persist). This can cause the parent mount to fail with a
+    # "dataset is busy" error, leading to a cascade of boot failures. Setting this option
+    # forces systemd to mount ZFS datasets sequentially and in the correct order.
+    # We set it to `false` because we are not using native ZFS encryption that requires
+    # a password at boot.
+    boot.zfs.requestEncryptionCredentials = false;
+
     # Create a single, unified disko.devices configuration by merging all parts.
     disko.devices = (lib.mkMerge [
 

@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This script performs the initial, idempotent setup of the Attic server.
+
+# --- Global Variables ---
+_VERBOSE=false
+_FORCE=false
+
+# --- Helper Functions ---
+_log() {
+    if [ "$_VERBOSE" = true ]; then
+        echo "$@"
+    fi
+}
+
+_show_help() {
+    echo "Usage: $(basename "$0") [OPTIONS]"
+    echo "Performs the initial, idempotent setup of the Attic server."
+    echo
+    echo "Options:"
+    echo "  -v, --verbose    Enable verbose output for debugging."
+    echo "  -f, --force      Force regeneration of the admin token."
+    echo "  -h, --help       Show this help message."
+}
+
+_sanity_checks() {
+	_log "Running sanity checks..."
+
+	if pgrep "atticd" > /dev/null; then
+		_log "Atticd is running.  We can proceed."
+	else
+		echo "Error: atticd.service is not active. This script must be run on a configured Attic server."
+		exit 1
+	fi
+
+	if command -v attic > /dev/null 2>&1; then
+		_log "The attic binary exists in current path.  We can proceed."
+	else
+		echo "Error: attic command not found. Please ensure the attic client is installed."
+		exit 1
+	fi
+	_log "Sanity checks passed."
+}
+
+# --- Main Logic Functions ---
+_set_vars() {
+    _CACHE_NAME="master"
+    _log "CACHE_NAME=${_CACHE_NAME}"
+    
+    _TOKEN_SUBJECT="ld"
+    _log "TOKEN_SUBJECT=${_TOKEN_SUBJECT}"
+    
+    _TOKEN_FILENAME="${_TOKEN_SUBJECT}-${_CACHE_NAME}.token"
+    _log "TOKEN_FILENAME=${_TOKEN_FILENAME}"
+    
+    _TOKEN_DIR="/persist/etc/attic"
+    _log "TOKEN_DIR=${_TOKEN_DIR}"
+    
+    _TOKEN_PATH="${_TOKEN_DIR}/${_TOKEN_FILENAME}"
+    _log "TOKEN_PATH=${_TOKEN_PATH}"
+    
+    _LINK_DIR="/etc/attic"
+    _log "LINK_DIR=${_LINK_DIR}"
+    
+    _LINK_PATH="${_LINK_DIR}/${_TOKEN_FILENAME}"
+    _log "LINK_PATH=${_LINK_PATH}"
+    
+    _SERVER_ALIAS="nix-cache"
+    _log "SERVER_ALIAS=${_SERVER_ALIAS}"
+    
+    _SERVER_ENDPOINT="http://127.0.0.1:8080"
+    _log "SERVER_ENDPOINT=${_SERVER_ENDPOINT}"
+    
+    _CACHE_PRIORITY=1
+    _log "CACHE_PRIORITY=${_CACHE_PRIORITY}"
+
+    # Dynamically find the config file used by the running atticd service.
+    _ATTICD_SERVICE_FILE=$(systemctl show -p FragmentPath atticd.service | cut -d= -f2)
+    _CHECKED_CONFIG_FILE=$(grep -oE '/nix/store/[a-z0-9]*-checked-attic-server.toml' "$_ATTICD_SERVICE_FILE" | head -n 1)
+    _log "CHECKED_CONFIG_FILE=${_CHECKED_CONFIG_FILE}"
+}
+
+_create_token() {
+    _log "Creating token..."
+
+    if [ "$_FORCE" = true ] && [ -f "$_TOKEN_PATH" ]; then
+        _log "Force option enabled. Removing existing token..."
+        rm -f "$_TOKEN_PATH"
+    fi
+
+    if [ ! -d "$_TOKEN_DIR" ]; then
+        _log "Token path ${_TOKEN_DIR} does not exist.  Creating."
+        mkdir -p "$_TOKEN_DIR"
+    fi
+
+    if [[ ! -f "$_TOKEN_PATH" ]]; then
+        _log "Admin token not found. Generating new token..."
+        local __TOKEN=$(ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=$(cut -d= -f2 < /etc/attic/atticd.env) \
+            atticadm -f "$_CHECKED_CONFIG_FILE" make-token --sub "$_TOKEN_SUBJECT" --validity "10y" \
+            --pull "*" --push "*" --delete "*" --create-cache "*" \
+            --configure-cache "*" --configure-cache-retention "*" --destroy-cache "*")
+        echo "$__TOKEN" > "$_TOKEN_PATH"
+        _log "Successfully created admin token at ${_TOKEN_PATH}"
+    else
+        _log "Admin token already exists at ${_TOKEN_PATH}. Skipping generation."
+    fi
+
+    _log "TOKEN=$(cat "$_TOKEN_PATH")"
+
+    _log "Checking ownership for ${_TOKEN_PATH}."
+    local __TOKEN_OWNERSHIP="$(stat -c '%U' "$_TOKEN_PATH")"
+    _log "TOKEN_OWNERSHIP=${__TOKEN_OWNERSHIP}"
+    if [ "$__TOKEN_OWNERSHIP" != "atticd" ]; then
+        _log "Updating ownership of ${_TOKEN_PATH} to atticd:atticd."
+        chown -v atticd:atticd "$_TOKEN_PATH"
+    else
+        _log "Ownership already correct.  Skipping."
+    fi
+
+    _log "Checking permissions of ${_TOKEN_PATH}."
+    local __TOKEN_PERMS="$(stat -c '%a' "$_TOKEN_PATH")"
+    _log "TOKEN_PERMS=${__TOKEN_PERMS}"
+    if [  "$__TOKEN_PERMS" != "400" ]; then
+        _log "Updating permissions to 0400 for ${_TOKEN_PATH}."
+        chmod -v 0400 "$_TOKEN_PATH"
+    else
+        _log "Permissions already correct.  Skipping."
+    fi
+}
+
+_link_token() {
+    _log "Checking for ${_LINK_PATH} link."
+    if [ ! -d "$_LINK_DIR" ]; then
+        _log "Link path ${_LINK_DIR} does not exist. Creating."
+        mkdir -p "$_LINK_DIR"
+    fi
+    if [[ ! -L "$_LINK_PATH" ]]; then
+        _log "Link ${_LINK_PATH} not found.  Creating."
+        ln -sv "$_TOKEN_PATH" "$_LINK_PATH"
+    else
+        _log "Link ${_LINK_PATH} already exists.  Skipping."
+    fi
+}
+
+_login_to_attic() {
+    _log "Checking attic client login status..."
+    local __CLIENT_CONFIG_PATH="$HOME/.config/attic/config.toml"
+
+    if [ ! -f "$__CLIENT_CONFIG_PATH" ]; then
+        _log "Client config not found. Logging in..."
+        attic login "$_SERVER_ALIAS" "$_SERVER_ENDPOINT" "$(cat "$_TOKEN_PATH")"
+        return
+    fi
+
+    local __MASTER_TOKEN=$(cat "$_TOKEN_PATH")
+    # Correctly parse the token from the TOML file
+    local __CLIENT_TOKEN=$(awk -F '"' -v alias="$_SERVER_ALIAS" '
+        $0 == "[servers." alias "]" { found_server=1 }
+        found_server && /token/ { print $2; exit }
+    ' "$__CLIENT_CONFIG_PATH")
+
+    if [ "$__MASTER_TOKEN" != "$__CLIENT_TOKEN" ]; then
+        _log "Client token is outdated or for a different server. Logging in to update..."
+        attic login "$_SERVER_ALIAS" "$_SERVER_ENDPOINT" "$__MASTER_TOKEN"
+    else
+        _log "Client is already logged in with the correct token. Skipping login."
+    fi
+}
+
+_create_master_cache() {
+    _log "Checking for master cache..."
+    if ! attic cache info "$_CACHE_NAME" > /dev/null 2>&1; then
+        _log "Cache '${_CACHE_NAME}' not found. Creating it..."
+        attic cache create "$_CACHE_NAME"
+    else
+        _log "Cache '${_CACHE_NAME}' already exists. Skipping creation."
+    fi
+}
+
+_configure_master_cache() {
+    _log "Verifying cache configuration is correct."
+    local __CACHE_INFO=$(attic cache info "$_CACHE_NAME" 2>&1)
+    local __IS_PUBLIC=$(echo "$__CACHE_INFO" | awk '/Public:/ {print $2}')
+    local __CURRENT_PRIORITY=$(echo "$__CACHE_INFO" | awk '/Priority:/ {print $2}')
+
+    _log "IS_PUBLIC=${__IS_PUBLIC}"
+    _log "CURRENT_PRIORITY=${__CURRENT_PRIORITY}"
+
+    if [[ "$__IS_PUBLIC" == "false" ]]; then
+        _log "Cache '${_CACHE_NAME}' is not public. Setting to public..."
+        attic cache configure --public "$_CACHE_NAME"
+    else
+        _log "IS_PUBLIC is set to '${__IS_PUBLIC}'. Not changing."
+    fi
+
+    if [[ "$__CURRENT_PRIORITY" != "$_CACHE_PRIORITY" ]]; then
+        _log "Cache priority is not ${_CACHE_PRIORITY}. Setting priority..."
+        attic cache configure --priority "$_CACHE_PRIORITY" "$_CACHE_NAME"
+    else
+        _log "CURRENT_PRIORITY is '${__CURRENT_PRIORITY}'. Not changing."
+    fi
+}
+
+_display_cache_info() {
+    _log "Fetching final cache info..."
+    # The output of this command should only be visible in verbose mode.
+    if [ "$_VERBOSE" = true ]; then
+        attic cache info "$_CACHE_NAME"
+    fi
+}
+# --- Main Execution ---
+_main() {
+    # Parse command-line arguments
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            -h|--help)
+                _show_help
+                exit 0
+                ;; 
+            -v|--verbose)
+                _VERBOSE=true
+                shift
+                ;; 
+            -f|--force)
+                _FORCE=true
+                shift
+                ;; 
+            *)
+                echo "Unknown option: $1"
+                _show_help
+                exit 1
+                ;; 
+        esac
+    done
+
+    _sanity_checks
+    _set_vars
+    _create_token
+    _link_token
+    _login_to_attic
+    _create_master_cache
+    _configure_master_cache
+    _display_cache_info
+}
+
+_main "$@"
