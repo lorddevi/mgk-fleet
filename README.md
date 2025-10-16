@@ -66,8 +66,6 @@ The standard workflow for editing a secret is to use the command `sops <filename
 
 This project uses a specific ZFS layout to enable impermanence and provide clear separation between system state, persistent data, and the OS itself. The layout is defined declaratively in the `modules/nixos/profiles/common/root-disk-profile.nix` module.
 
-> **Note on Boot Reliability:** A known race condition exists within `systemd` and ZFS where child datasets can sometimes attempt to mount before their parents, causing an intermittent but critical boot failure. We have addressed this by setting `boot.zfs.requestEncryptionCredentials = false;` in our `root-disk-profile.nix`. This forces `systemd` to mount ZFS datasets sequentially, resolving the race condition. This is a critical setting to be aware of if boot issues arise in the future.
-
 ```
 <hostname>/
 ├── local/
