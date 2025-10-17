@@ -92,10 +92,10 @@ in
 
     fileSystems = lib.mkMerge [
       # 1. The static definition for the ephemeral root filesystem.
+      # This is REQUIRED to satisfy the build-time assertion that a root filesystem is defined.
       {
         "/" = {
-          device = "${
-config.networking.hostName}/system/live";
+          device = "${config.networking.hostName}/system/live";
           fsType = "zfs";
           neededForBoot = true;
         };
@@ -115,9 +115,6 @@ config.networking.hostName}/system/live";
         after = [ "persist.mount" ];
       }) (lib.filterAttrs (name: dataset: dataset.mountpoint != null && lib.hasPrefix "/persist/" dataset.mountpoint) (lib.getAttr config.networking.hostName config.disko.devices.zpool).datasets))
     ];
-
-    # The root filesystem is now handled entirely by the initrd script,
-    # so we do not need a fileSystems."/" entry.
 
     # Create a single, unified disko.devices configuration by merging all parts.
     disko.devices = (lib.mkMerge [
