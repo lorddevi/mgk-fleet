@@ -90,13 +90,31 @@ in
       ${ephemeralBootScript}
     '';
 
-    # Explicitly declare the root filesystem that our script will create.
-    # This is necessary to satisfy the build-time assertion checks.
-    fileSystems."/" = {
-      device = "${config.networking.hostName}/system/live";
-      fsType = "zfs";
-      neededForBoot = true;
-    };
+    fileSystems = lib.mkMerge [
+      # 1. The static definition for the ephemeral root filesystem.
+      {
+        "/" = {
+          device = "${
+config.networking.hostName}/system/live";
+          fsType = "zfs";
+          neededForBoot = true;
+        };
+      }
+
+      # 2. Dynamically generate mount points for all other ZFS datasets.
+      (lib.mapAttrs' (name: dataset: lib.nameValuePair dataset.mountpoint {
+        device = ''${config.networking.hostName}/${name}'';
+        fsType = "zfs";
+        options = [ "zfsutil" "X-mount.mkdir" ];
+        neededForBoot = true;
+      }) (lib.filterAttrs (name: dataset: dataset.mountpoint != null && dataset.mountpoint != "none") (lib.getAttr config.networking.hostName config.disko.devices.zpool).datasets))
+
+      # 3. Dynamically add ordering dependencies for child datasets of /persist.
+      (lib.mapAttrs' (name: dataset: lib.nameValuePair dataset.mountpoint {
+        requires = [ "/persist" ];
+        after = [ "persist.mount" ];
+      }) (lib.filterAttrs (name: dataset: dataset.mountpoint != null && lib.hasPrefix "/persist/" dataset.mountpoint) (lib.getAttr config.networking.hostName config.disko.devices.zpool).datasets))
+    ];
 
     # The root filesystem is now handled entirely by the initrd script,
     # so we do not need a fileSystems."/" entry.
@@ -134,22 +152,22 @@ in
             "user"   = { type = "zfs_fs"; options.mountpoint = "none"; };
 
             # Non-persistent OS data
-            "local/nix" = { type = "zfs_fs"; mountpoint = "/nix"; };
+            "local/nix" = { type = "zfs_fs"; mountpoint = "/nix"; options.canmount = "noauto"; };
 
             # Persistent user data
             "user/home"    = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; };
-            "user/root"    = { type = "zfs_fs"; mountpoint = "/root"; };
+            "user/home/ld" = { type = "zfs_fs"; mountpoint = "/home/ld"; options.canmount = "noauto"; };
+            "user/root"    = { type = "zfs_fs"; mountpoint = "/root"; options.canmount = "noauto"; };
 
             # Persistent system data
-            "safe/persist"      = { type = "zfs_fs"; mountpoint = "/persist"; };
+            "safe/persist"      = { type = "zfs_fs"; mountpoint = "/persist"; options.canmount = "noauto"; };
             "safe/etc"                                 = { type = "zfs_fs"; options.mountpoint = "none"; };
             "safe/etc/NetworkManager"                  = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "safe/etc/NetworkManager/system-connections" = { type = "zfs_fs"; mountpoint = "/etc/NetworkManager/system-connections"; };
+            "safe/etc/NetworkManager/system-connections" = { type = "zfs_fs"; mountpoint = "/etc/NetworkManager/system-connections"; options.canmount = "noauto"; };
             "safe/var"          = { type = "zfs_fs"; options.mountpoint = "none"; };
-            "safe/var/log"      = { type = "zfs_fs"; mountpoint = "/var/log"; };
-            "safe/var/lib"      = { type = "zfs_fs"; mountpoint = "/var/lib"; };
-            "safe/var/db"       = { type = "zfs_fs"; mountpoint = "/var/db"; };
+            "safe/var/log"      = { type = "zfs_fs"; mountpoint = "/var/log"; options.canmount = "noauto"; };
+            "safe/var/lib"      = { type = "zfs_fs"; mountpoint = "/var/lib"; options.canmount = "noauto"; };
+            "safe/var/db"       = { type = "zfs_fs"; mountpoint = "/var/db"; options.canmount = "noauto"; };
 
             # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
