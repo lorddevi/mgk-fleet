@@ -7,12 +7,14 @@
   pkgs,
   lib,
   inputs,
+  hostName,
   ...
 }:
 
 {
   options.mgk.services.attic.secretFile = lib.mkOption {
     type = lib.types.path;
+    default = "${inputs.self}/hosts/${hostName}/secrets/attic/attic-server.jwt";
     description = "The path to the HS256 JWT secret file for the Attic server.";
   };
 

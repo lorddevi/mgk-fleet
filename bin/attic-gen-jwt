@@ -16,7 +16,7 @@ cd "$REPO_ROOT" # Ensure we are in the repository root
 
 HOSTNAME=$1
 HOST_DIR="hosts/${HOSTNAME}"
-SECRETS_DIR="${HOST_DIR}/secrets"
+SECRETS_DIR="${HOST_DIR}/secrets/attic"
 JWT_FILE="${SECRETS_DIR}/attic-server.jwt"
 
 if [ ! -d "$HOST_DIR" ]; then

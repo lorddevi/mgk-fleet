@@ -30,9 +30,6 @@
     dns = [ "1.1.1.1" ];
   };
 
-  # Provide the JWT secret file to the attic service module.
-  mgk.services.attic.secretFile = ./secrets/attic-server.jwt;
-
   # --- Home Manager ---
   # Enable home-manager and tell it which users to manage.
   # The actual configuration for each user is imported from the modules directory.

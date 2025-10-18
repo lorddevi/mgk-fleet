@@ -9,7 +9,7 @@ let
   # Function to generate a NixOS system configuration for a given host.
   mkSystem = hostName: nixpkgs.lib.nixosSystem {
     system = "x86_64-linux";
-    specialArgs = { inherit inputs; };
+    specialArgs = { inherit inputs hostName; };
     modules = [
       # Import the main configuration for the host.
       ../hosts/${hostName}/default.nix
