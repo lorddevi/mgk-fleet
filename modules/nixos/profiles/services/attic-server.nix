@@ -1,7 +1,3 @@
-# /modules/nixos/profiles/services/attic-server.nix
-#
-# This profile configures the Attic server daemon (atticd).
-
 {
   config,
   pkgs,
@@ -11,6 +7,13 @@
   ...
 }:
 
+let
+  # Package the attic-config-server script, providing all its dependencies.
+  attic-config-server-pkg = pkgs.writeShellApplication {
+    name = "attic-config-server";
+        runtimeInputs = with pkgs; [ coreutils gnugrep gawk curl inputs.attic.packages.${pkgs.system}.attic ];    text = builtins.readFile ../../../../lib/scripts/attic-config-server;
+  };
+in
 {
   options.mgk.services.attic.secretFile = lib.mkOption {
     type = lib.types.path;
@@ -19,6 +22,23 @@
   };
 
   config = {
+    # Define the one-shot bootstrap service.
+    systemd.services.attic-bootstrap = {
+      description = "Initial bootstrap for the Attic server";
+      script = "${attic-config-server-pkg}/bin/attic-config-server -v";
+        serviceConfig = {
+          Type = "oneshot";
+          # Only run if the admin token doesn't exist.
+          ConditionPathExists = "!/persist/etc/attic/ld-master.token";
+          Environment = "HOME=/root";
+        };
+      after = [ "network-online.target" "atticd.service" "zfs-mount.service" ];
+      wants = [ "network-online.target" "atticd.service" "zfs-mount.service" ];
+    };
+
+    # Enable the bootstrap service by adding it to the multi-user target.
+    systemd.targets.multi-user.wants = [ "attic-bootstrap.service" ];
+
     # Enable the Attic daemon service.
     services.atticd.enable = true;
 
@@ -61,5 +81,10 @@
 
     # Ensure the attic client is available on the server for administration.
     environment.systemPackages = [ inputs.attic.packages.${pkgs.system}.attic ];
+
+    # Declaratively create the symlink for the admin token on every boot.
+    systemd.tmpfiles.rules = [
+      "L /etc/attic/ld-master.token - - - - /persist/etc/attic/ld-master.token"
+    ];
   };
 }

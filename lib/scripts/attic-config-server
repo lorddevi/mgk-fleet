@@ -24,15 +24,47 @@ _show_help() {
     echo "  -h, --help       Show this help message."
 }
 
+_restart_atticd() {
+    _log "Restarting atticd service to ensure a clean state..."
+    systemctl restart atticd.service
+    _log "Atticd service restarted."
+}
+
 _sanity_checks() {
 	_log "Running sanity checks..."
 
-	if pgrep "atticd" > /dev/null; then
+	if systemctl is-active --quiet atticd.service; then
 		_log "Atticd is running.  We can proceed."
 	else
 		echo "Error: atticd.service is not active. This script must be run on a configured Attic server."
 		exit 1
 	fi
+
+    _log "Waiting for atticd to become fully ready..."
+    local ready_attempts=0
+    local max_ready_attempts=30 # Wait for 30 seconds max
+    while true; do
+        # We redirect stderr to stdout to capture all output, and use `|| true` to prevent `set -e` from exiting the script.
+        local output
+        output=$(attic cache info master 2>&1 || true)
+
+        # The server is ready if it's NOT refusing the connection AND NOT throwing an internal server error.
+        if ! echo "$output" | grep -q -e "Connection refused" -e "InternalServerError"; then
+            _log "Atticd is ready to accept connections (responded without critical errors)."
+            break
+        fi
+
+        # Check for timeout
+        if [ "$ready_attempts" -ge "$max_ready_attempts" ]; then
+            echo "Error: Timed out waiting for atticd to become ready."
+            echo "Last output from attic: $output"
+            exit 1
+        fi
+
+        _log "Atticd not fully ready yet (Output: $output), waiting 1 second..."
+        sleep 1
+        ready_attempts=$((ready_attempts + 1))
+    done
 
 	if command -v attic > /dev/null 2>&1; then
 		_log "The attic binary exists in current path.  We can proceed."
@@ -96,7 +128,8 @@ _create_token() {
 
     if [[ ! -f "$_TOKEN_PATH" ]]; then
         _log "Admin token not found. Generating new token..."
-        local __TOKEN=$(ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=$(cut -d= -f2 < /etc/attic/atticd.env) \
+        local __TOKEN
+        __TOKEN=$(ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=$(cut -d= -f2 < /etc/attic/atticd.env) \
             atticadm -f "$_CHECKED_CONFIG_FILE" make-token --sub "$_TOKEN_SUBJECT" --validity "10y" \
             --pull "*" --push "*" --delete "*" --create-cache "*" \
             --configure-cache "*" --configure-cache-retention "*" --destroy-cache "*")
@@ -109,7 +142,8 @@ _create_token() {
     _log "TOKEN=$(cat "$_TOKEN_PATH")"
 
     _log "Checking ownership for ${_TOKEN_PATH}."
-    local __TOKEN_OWNERSHIP="$(stat -c '%U' "$_TOKEN_PATH")"
+    local __TOKEN_OWNERSHIP
+    __TOKEN_OWNERSHIP="$(stat -c '%U' "$_TOKEN_PATH")"
     _log "TOKEN_OWNERSHIP=${__TOKEN_OWNERSHIP}"
     if [ "$__TOKEN_OWNERSHIP" != "atticd" ]; then
         _log "Updating ownership of ${_TOKEN_PATH} to atticd:atticd."
@@ -119,7 +153,8 @@ _create_token() {
     fi
 
     _log "Checking permissions of ${_TOKEN_PATH}."
-    local __TOKEN_PERMS="$(stat -c '%a' "$_TOKEN_PATH")"
+    local __TOKEN_PERMS
+    __TOKEN_PERMS="$(stat -c '%a' "$_TOKEN_PATH")"
     _log "TOKEN_PERMS=${__TOKEN_PERMS}"
     if [  "$__TOKEN_PERMS" != "400" ]; then
         _log "Updating permissions to 0400 for ${_TOKEN_PATH}."
@@ -153,11 +188,13 @@ _login_to_attic() {
         return
     fi
 
-    local __MASTER_TOKEN=$(cat "$_TOKEN_PATH")
+    local __MASTER_TOKEN
+    __MASTER_TOKEN=$(cat "$_TOKEN_PATH")
     # Correctly parse the token from the TOML file
-    local __CLIENT_TOKEN=$(awk -F '"' -v alias="$_SERVER_ALIAS" '
-        $0 == "[servers." alias "]" { found_server=1 }
-        found_server && /token/ { print $2; exit }
+    local __CLIENT_TOKEN
+    __CLIENT_TOKEN=$(awk -F '"' -v alias="$_SERVER_ALIAS" ' \
+        $0 == "[servers." alias "]" { found_server=1 } \
+        found_server && /token/ { print $2; exit } \
     ' "$__CLIENT_CONFIG_PATH")
 
     if [ "$__MASTER_TOKEN" != "$__CLIENT_TOKEN" ]; then
@@ -180,9 +217,12 @@ _create_master_cache() {
 
 _configure_master_cache() {
     _log "Verifying cache configuration is correct."
-    local __CACHE_INFO=$(attic cache info "$_CACHE_NAME" 2>&1)
-    local __IS_PUBLIC=$(echo "$__CACHE_INFO" | awk '/Public:/ {print $2}')
-    local __CURRENT_PRIORITY=$(echo "$__CACHE_INFO" | awk '/Priority:/ {print $2}')
+    local __CACHE_INFO
+    __CACHE_INFO=$(attic cache info "$_CACHE_NAME" 2>&1)
+    local __IS_PUBLIC
+    __IS_PUBLIC=$(echo "$__CACHE_INFO" | awk '/Public:/ {print $2}')
+    local __CURRENT_PRIORITY
+    __CURRENT_PRIORITY=$(echo "$__CACHE_INFO" | awk '/Priority:/ {print $2}')
 
     _log "IS_PUBLIC=${__IS_PUBLIC}"
     _log "CURRENT_PRIORITY=${__CURRENT_PRIORITY}"
@@ -235,6 +275,15 @@ _main() {
     done
 
     _sanity_checks
+
+    _log "Pausing for 2 seconds to allow atticd to stabilize..."
+    sleep 2
+
+    _restart_atticd
+
+    _log "Performing second sanity check after restart..."
+    _sanity_checks
+
     _set_vars
     _create_token
     _link_token
