@@ -29,16 +29,13 @@
     };
   };
 
-    outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, system, ... }:
+  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, lib, system, ... }:
     let
       # Import the function that generates our NixOS systems
       mkNixosSystems = import ./lib/hosts.nix;
   
       # Import the function that generates our deployment nodes
       mkDeployNodes = import ./lib/deployment.nix;
-  
-      # Define the system architecture for consistency
-      system = nixpkgs.system;
   
       lib = nixpkgs.lib;
     in
