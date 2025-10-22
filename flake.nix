@@ -47,7 +47,7 @@
         sshUser = "root";
         magicRollback = true;
       };
-      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
+      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs; system = builtins.currentSystem; };
     };
 
     # == Flake Checks for Deploy-RS ==
