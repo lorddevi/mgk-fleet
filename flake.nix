@@ -29,38 +29,37 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, lib, ... }:
-  let
-    # Import the function that generates our NixOS systems
-    mkNixosSystems = import ./lib/hosts.nix;
-
-    # Import the function that generates our deployment nodes
-    mkDeployNodes = import ./lib/deployment.nix;
-
-    # Define the system architecture for consistency
-    system = nixpkgs.system;
-
-    lib = nixpkgs.lib;
-  in
-  {
-    # == NixOS Systems ==
-    nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
-
-    # == Deploy-RS Configuration ==
-    deploy = {
-      defaults = {
-        sshUser = "root";
-        magicRollback = true;
+    outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, system, ... }:
+    let
+      # Import the function that generates our NixOS systems
+      mkNixosSystems = import ./lib/hosts.nix;
+  
+      # Import the function that generates our deployment nodes
+      mkDeployNodes = import ./lib/deployment.nix;
+  
+      # Define the system architecture for consistency
+      system = nixpkgs.system;
+  
+      lib = nixpkgs.lib;
+    in
+    {
+      # == NixOS Systems ==
+      nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
+  
+      # == Deploy-RS Configuration ==
+      deploy = {
+        defaults = {
+          sshUser = "root";
+          magicRollback = true;
+        };
+        nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
       };
-      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
-    };
-
-    # == Flake Checks for Deploy-RS ==
-    checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
-
-    # == devShell for the control node ==
-    devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {
-      packages = with nixpkgs.legacyPackages.x86_64-linux; [
+  
+      # == Flake Checks for Deploy-RS ==
+      checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
+  
+      # == devShell for the control node ==
+      devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {      packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
         inputs.deploy-rs.packages.x86_64-linux.default
         attic-client
