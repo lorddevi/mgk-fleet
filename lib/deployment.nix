@@ -7,7 +7,7 @@
 
 let
   # Read all entries in the ./hosts directory.
-  hostFiles = builtins.readDir ./hosts;
+  hostFiles = builtins.readDir (inputs.self + "/hosts");
 
   # Filter for directories and exclude "common".
   hostNames = builtins.filter (name: hostFiles.${name} == "directory" && name != "common") (builtins.attrNames hostFiles);
