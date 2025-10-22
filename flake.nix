@@ -34,9 +34,25 @@
   };
 
   outputs = { self, nixpkgs, sops-nix, ... }@inputs:
+  let
+    # Import the function that generates our NixOS systems
+    mkNixosSystems = import ./lib/hosts.nix;
+
+    # Import the function that generates our deployment nodes
+    mkDeployNodes = import ./lib/deployment.nix;
+  in
   {
     # == NixOS Systems ==
-    nixosConfigurations = import ./lib/hosts.nix { inherit nixpkgs inputs; };
+    nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
+
+    # == Deploy-RS Configuration ==
+    deploy = {
+      defaults = {
+        sshUser = "root";
+        magicRollback = true;
+      };
+      nodes = mkDeployNodes { inherit inputs; };
+    };
 
     # == devShell for the control node ==
     devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {

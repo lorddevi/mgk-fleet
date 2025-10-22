@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This script is a wrapper around `deploy-rs` to provide a simpler
-# interface and handle the dynamic configuration path.
-
-# --- Global Variables ---
-_HOSTNAME=""
+# This script is a simple wrapper around `deploy-rs`.
 
 # --- Helper Functions ---
 _show_help() {
@@ -16,37 +12,18 @@ _show_help() {
     echo "  <hostname>    The name of the host to deploy (e.g., nixos-01)."
 }
 
-_cleanup() {
-    # This function is called on script exit to clean up the temporary symlink.
-    echo "Cleaning up temporary symlink..."
-    rm -f ./deploy.nix
-}
-
 # --- Main Logic ---
 _main() {
-    # Set a trap to call the cleanup function upon script exit.
-    trap _cleanup EXIT
-
     # --- Argument Parsing ---
     if [[ -z "${1-}" || "$1" == "-h" || "$1" == "--help" ]]; then
         _show_help
         exit 0
     fi
-    _HOSTNAME="$1"
-
-    # --- Pre-flight Checks ---
-    if [ ! -f "etc/deploy.nix" ]; then
-        echo "Error: The main deployment configuration at etc/deploy.nix was not found."
-        exit 1
-    fi
-
-    # --- Symlink Creation ---
-    echo "Creating temporary symlink for deploy-rs..."
-    ln -sfn etc/deploy.nix deploy.nix
+    local hostname="$1"
 
     # --- Deployment ---
-    echo "Starting deployment for host '$_HOSTNAME'..."
-    deploy .#"$_HOSTNAME"
+    echo "Starting deployment for host '$hostname'..."
+    deploy .#"$hostname"
 
     echo "Deployment process finished."
 }
