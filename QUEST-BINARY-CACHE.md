@@ -6,102 +6,69 @@ This document records the plan, design decisions, and implementation steps for c
 
 **The Problem:** Day-0 deployments and repeated test builds are slow due to the need to constantly re-download Nix packages from the official `cache.nixos.org` over the internet.
 
-**The Goal:** To create a local, self-hosted binary cache on the LAN. All hosts in the fleet will be configured to query this local cache first before falling back to the official cache. This will dramatically speed up deployments by serving packages from a fast, local source.
+**The Goal:** To create a local, self-hosted binary cache on the LAN. All hosts in the fleet will be configured to query this local cache first, dramatically speeding up deployments.
 
 ## 2. The Chosen Technology: `attic`
 
-After consideration, we have chosen `attic` as the caching server software. It is a modern, robust, and feature-rich server with a clear path for future enhancements.
-
-**Key Realization:** The cache must be **explicitly populated**. It will not automatically download packages that clients request. Our workflow must account for this.
+We have chosen `attic` as the caching server software. It is a modern, robust, and feature-rich server. The cache must be **explicitly populated**; it does not act as a pull-through cache.
 
 ## 3. Staged Implementation
 
-To manage complexity, the implementation is broken into four stages:
-
-*   **Stage 1 [COMPLETED]:** Deploy a basic, functional `attic` server on the `nix-cache` host. This includes the full, zero-touch automation of the initial server setup (token generation, cache creation).
-*   **Stage 2 (In Progress):** Configure client hosts to use the new cache and verify that it is working correctly.
-*   **Stage 3 (Future Quest):** Develop a workflow and scripts (`populate-binary-cache.sh`) to easily and automatically populate the cache with required packages.
+*   **Stage 1 [COMPLETED]:** Deploy a basic, functional `attic` server on the `nix-cache` host, including full, zero-touch automation of the initial server setup.
+*   **Stage 2 [COMPLETED]:** Configure all client hosts to use the new cache as a public substituter.
+*   **Stage 2.5 (Next):** Declaratively provide administrators (`root` and `ld`) with an admin token to allow them to push to the cache from any machine.
+*   **Stage 3 (Future Quest):** Develop a workflow and scripts to automatically populate the cache.
 *   **Stage 4 (Future Quest):** Enhance the `attic` server by migrating its backend to PostgreSQL and its storage to a self-hosted S3-compatible service like MinIO.
 
 ## 4. Architectural Deep Dive & Key Discoveries
 
-The journey to a fully automated server revealed several critical insights that now form the core of our design.
+The journey to a fully automated and functional cache revealed several critical insights that now form the core of our design.
 
-### Architectural Pattern: Self-Aware Modules via `specialArgs`
+### The Great Hash Mismatch & The `flake.lock`
 
-A key goal was to make the `nix-cache` role a self-contained "magic wand." However, the `attic-server.nix` module needed to know the path to a host-specific secret (`hosts/<hostname>/secrets/attic/attic-server.jwt`).
+The most profound challenge was discovering that different machines were attempting to build packages with different hashes. This occurred because the flake's inputs (especially `nixpkgs`) were not locked. One machine would build a package from a slightly newer version of `nixpkgs` than another, leading to a different hash. When a client requested hash `B`, our cache, which only contained hash `A`, could not serve it.
 
-**Solution:** We modified `lib/hosts.nix` to pass the `hostName` down to every module using the `specialArgs` feature of `nixosSystem`.
+**Solution:** The `flake.lock` file. By creating and committing a `flake.lock` file, we guarantee that every build, on every machine, for every part of this project, uses the exact same versions of all dependencies. This ensures that store path hashes are identical and reproducible across the fleet, which is the fundamental requirement for a binary cache to function.
 
-```nix
-# In /lib/hosts.nix
-mkSystem = hostName: nixpkgs.lib.nixosSystem {
-  specialArgs = { inherit inputs hostName; }; # hostName is now available to all modules
-  # ...
-};
-```
+### The `nixos-anywhere` Environment
 
-This allows the `attic-server.nix` module to accept `hostName` as an argument and dynamically construct the correct path to its own secret, keeping the host-level configuration pristine.
+We discovered that the `nixos-anywhere` deployment tool operates in a highly isolated environment. Configuring the Nix daemon on the control node (`Angband`) was not sufficient, as `nixos-anywhere`'s internal calls to `nix build` and `nix copy` did not inherit these settings. 
 
-### The Great Race Condition & The Restart Strategy
+**Solution:** The `--no-substitute-on-destination` flag. By adding this flag to the `nixos-anywhere` command in our `day0-deploy` script, we forced all substitution to happen on the control node (`Angband`), which has a fully populated local `/nix/store` that acts as a passive cache, dramatically speeding up the initial deployment.
 
-The most significant challenge was a subtle, multi-layered race condition during the first boot:
+### Build-time File Dependencies
 
-1.  `systemd` would start the `atticd.service`.
-2.  Our `attic-bootstrap.service` would start at the same time.
-3.  The bootstrap script was so fast that it would send API commands to `atticd` *before* the server had finished its internal database migrations. This resulted in `InternalServerError` responses and a failed bootstrap.
+The build for our client configuration initially failed because it could not find the public key file. This revealed that for a file to be available during a Nix build, it must be tracked by `git`.
 
-**Solution:** After many failed attempts at more delicate solutions, we settled on a heavy-handed, but maximally robust, strategy. The bootstrap script now intentionally restarts the `atticd` service after a brief pause.
+**Solution:** We added the `secrets/` directory to the `git` index and created a commit. This ensures the `secrets/attic/nix-cache_master.pub` file is copied to the Nix store as part of the flake's source, making it available to `builtins.readFile`.
 
-The sequence is as follows:
-1.  The script performs a sanity check to ensure `atticd` is listening and responsive.
-2.  It pauses for 2 seconds.
-3.  It issues `systemctl restart atticd.service`.
-4.  It performs the sanity check *again*, waiting for the freshly restarted server to be ready.
-5.  It then proceeds with the main bootstrap logic.
+### Server-Side Race Conditions & Automation
 
-This tactical restart forces the `atticd` server into a known-good state, as its database file will have been created on the first startup, making the second startup instant and reliable.
+Automating the `atticd` server required solving several challenges:
 
-### Packaging Internal Scripts: `writeShellApplication`
-
-The `attic-bootstrap.service` runs a custom script, `lib/scripts/attic-config-server`. This script requires several command-line tools (`curl`, `gawk`, `attic`, etc.).
-
-**Solution:** A `systemd` service runs in a minimal environment. To provide the necessary tools, we packaged the script as a Nix derivation using `pkgs.writeShellApplication`. This allowed us to explicitly declare all required dependencies as `runtimeInputs`, ensuring the script's environment is complete and reproducible.
-
-```nix
-# In attic-server.nix
-let
-  attic-config-server-pkg = pkgs.writeShellApplication {
-    name = "attic-config-server";
-    runtimeInputs = with pkgs; [ coreutils gnugrep gawk curl inputs.attic.packages... ];
-    text = builtins.readFile ../../../../lib/scripts/attic-config-server;
-  };
-in # ...
-```
-
-### `systemd` Service Nuances
-
-We discovered several other `systemd` behaviors that required specific solutions:
-
-*   **One-Shot Condition:** To ensure the bootstrap service only runs once, we use `ConditionPathExists=!/persist/etc/attic/<hostname>_master_ld.token`. However, this check was running before ZFS datasets were mounted. We solved this by adding `zfs-mount.service` to the `after` and `wants` directives of the service.
-*   **`$HOME` Environment:** The script failed because it needed the `$HOME` variable to run `attic login`. We solved this by adding `Environment = "HOME=/root";` to the `serviceConfig`.
-*   **Declarative Symlink:** To ensure the admin token is always linked to `/etc/attic/`, we added a `systemd.tmpfiles.rules` entry to create the link on every boot.
+*   **Race Condition:** The `atticd` service needed time to perform database migrations on first boot. Our bootstrap script was too fast and would fail. The solution was to have the script tactically `systemctl restart atticd.service` to force it into a known-good state.
+*   **Packaging & Dependencies:** The bootstrap script was packaged using `writeShellApplication` to provide it with all its command-line dependencies (`curl`, `attic`, etc.) in the minimal `systemd` environment.
+*   **`systemd` Quirks:** We had to solve several other `systemd` issues, including waiting for ZFS mounts (`wants=zfs-mount.service`) and providing a `$HOME` directory for the `attic login` command (`Environment="HOME=/root"`).
 
 ## 5. Progress Log
 
-*   **[COMPLETED]** Initial `attic-server.nix` profile and `nix-cache` role/host created.
-*   **[COMPLETED]** Iteratively debugged and fixed the `atticd` service configuration.
-*   **[COMPLETED]** Developed a feature-complete, idempotent manual bootstrap script (`lib/scripts/attic-config-server`).
-*   **[COMPLETED]** Refactored the module system to use `specialArgs` to pass `hostName` to modules.
-*   **[COMPLETED]** Packaged the bootstrap script as a Nix derivation with explicitly declared dependencies.
-*   **[COMPLETED]** Implemented and debugged the one-shot `systemd` service, solving multiple environment and timing issues.
-*   **[COMPLETED]** Solved the final race condition by implementing a service restart strategy within the bootstrap script.
-*   **[COMPLETED]** **Stage 1 is complete.** The `nix-cache` host now deploys into a fully autonomous, operational state with no manual intervention required.
-*   **[COMPLETED]** Created the `bin/attic-fetch-client-keys` script to retrieve the public key and admin token from a deployed server.
+*   **[COMPLETED]** Stage 1: Fully automated `attic-server` deployment.
+*   **[COMPLETED]** Created `bin/attic-fetch-client-keys` script to retrieve secrets.
+*   **[COMPLETED]** Created `attic-client.nix` feature profile to configure hosts as public substituters.
+*   **[COMPLETED]** Solved build and deployment issues related to `flake.lock`, `nixos-anywhere`, and build-time file access.
+*   **[COMPLETED]** Stage 2: All clients are now successfully configured to use the cache.
 
-## 6. Next Steps
+## 6. Next Steps: Stage 2.5 - Declarative Admin Access
 
-With the server-side automation and key retrieval script complete, the next quest is the final part of **Stage 2: Client Configuration**.
+Our current victory is that all hosts can *read* from the cache. The final step is to grant certain users the ability to *write* to it from any machine.
 
-1.  **Refactor `hosts/common/attic-client.nix`:** Rewrite the common client configuration module to be functional. It should read the public key from `secrets/attic/nix-cache_master.pub` and configure all hosts in the fleet to use `nix-cache.mgk.global` as a substituter.
-2.  **Enable Client Configuration:** Re-enable the `attic-client.nix` import in `hosts/common/default.nix` to activate the binary cache across the entire fleet.
+**The Goal:** Declaratively manage the `~/.config/attic/config.toml` file for both the `root` and `ld` users across the entire fleet using Home Manager.
+
+**The Plan:**
+
+1.  **Create a Common Home Manager Module:** We will create a new, reusable Home Manager module at `modules/home-manager/common/attic-admin.nix`.
+2.  **Declarative `config.toml`:** This module will be responsible for generating the `config.toml` file. The `token` field will be populated from a secret file.
+3.  **Secret Management with `sops-nix`:** The admin token is a secret. The module will use `sops-nix` to securely access the token from the encrypted file at `secrets/attic/nix-cache_master_ld.token`.
+4.  **Import the Common Module:** Both the `ld` user's configuration (`modules/home-manager/ld/default.nix`) and the `root` user's configuration (`modules/home-manager/root/default.nix`) will be modified to import this new common module.
+
+This will create a DRY, secure, and declarative method for managing administrator access to the cache, completing the final stage of this quest.

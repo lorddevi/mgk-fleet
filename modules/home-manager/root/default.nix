@@ -1,5 +1,9 @@
 # /modules/home-manager/root/default.nix
 {
+  imports = [
+    ../common/attic-admin.nix
+  ];
+
   # This is the main entry point for the 'root' user's home-manager configuration.
 
   home.username = "root";
