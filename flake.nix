@@ -29,7 +29,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, sops-nix, ... }@inputs:
+  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, ... }:
   let
     # Import the function that generates our NixOS systems
     mkNixosSystems = import ./lib/hosts.nix;
