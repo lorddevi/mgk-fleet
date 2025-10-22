@@ -13,6 +13,9 @@
     # This machine IS a common server.
     ../../modules/nixos/roles/common.nix
 
+    # Enable VirtualBox Guest Additions for this VM.
+    ../../modules/nixos/profiles/features/virtualbox-guest.nix
+
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
   ];

@@ -16,6 +16,9 @@
     # This machine IS a binary cache server.
     ../../modules/nixos/roles/nix-cache.nix
 
+    # Enable VirtualBox Guest Additions for this VM.
+    ../../modules/nixos/profiles/features/virtualbox-guest.nix
+
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix
   ];
