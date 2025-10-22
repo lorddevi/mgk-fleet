@@ -38,20 +38,22 @@
     mkDeployNodes = import ./lib/deployment.nix;
 
     # Define the system architecture for consistency
-    system = nixpkgs.system;
+    system = "x86_64-linux";
   in
   {
     # == NixOS Systems ==
     nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
 
     # == Deploy-RS Configuration ==
-    deploy = {
-      defaults = {
-        sshUser = "root";
-        magicRollback = true;
-      };
-      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
-    };
+    deploy =
+      let
+        defaults = {
+          sshUser = "root";
+          magicRollback = true;
+        };
+        allNodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
+      in
+      lib.mapAttrs (name: node: defaults // node) allNodes;
 
     # == Flake Checks for Deploy-RS ==
     checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
