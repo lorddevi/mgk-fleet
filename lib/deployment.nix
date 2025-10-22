@@ -3,7 +3,7 @@
 # This file contains a function that programmatically generates the
 # `nodes` attribute set for deploy-rs by reading the hosts directory.
 
-{ inputs }:
+{ inputs, deploy-rs, nixpkgs }:
 
 let
   # Read all entries in the ./hosts directory.
@@ -19,14 +19,17 @@ let
       hostConfig = inputs.self.nixosConfigurations.${hostName}.config;
     in
     {
-      # The flake output to build and deploy.
-      profile = ".#${hostName}";
-
       # Look up the IP address from the host's own configuration.
       hostname = hostConfig.mgk.networking.ipAddress;
 
       # Look up the SSH port from the host's configuration.
       sshOpts = [ "-p" (toString (builtins.head hostConfig.services.openssh.ports)) ];
+
+      # Define the deployment profiles for this node.
+      profiles.system = {
+        user = "root"; # The SSH user for deployment
+        path = deploy-rs.lib.${nixpkgs.system}.activate.nixos inputs.self.nixosConfigurations.${hostName};
+      };
     };
 
 in

@@ -47,7 +47,7 @@
         sshUser = "root";
         magicRollback = true;
       };
-      nodes = mkDeployNodes { inherit inputs; };
+      nodes = mkDeployNodes { inherit inputs deploy-rs nixpkgs; };
     };
 
     # == devShell for the control node ==
