@@ -11,6 +11,11 @@ let
     system = "x86_64-linux";
     specialArgs = { inherit inputs hostName; };
     modules = [
+      # Pass flake inputs to home-manager modules
+      {
+        home-manager.extraSpecialArgs = { inherit inputs; };
+      }
+
       # Import the main configuration for the host.
       ../hosts/${hostName}/default.nix
     ];
