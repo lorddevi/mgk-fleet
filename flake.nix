@@ -29,7 +29,7 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, system, ... }:
+  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, lib, ... }:
   let
     # Import the function that generates our NixOS systems
     mkNixosSystems = import ./lib/hosts.nix;
@@ -37,25 +37,23 @@
     # Import the function that generates our deployment nodes
     mkDeployNodes = import ./lib/deployment.nix;
 
-    lib = nixpkgs.lib;
-
     # Define the system architecture for consistency
-    system = "x86_64-linux";
+    system = nixpkgs.system;
+
+    lib = nixpkgs.lib;
   in
   {
     # == NixOS Systems ==
     nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
 
     # == Deploy-RS Configuration ==
-    deploy =
-      let
-        defaults = {
-          sshUser = "root";
-          magicRollback = true;
-        };
-        allNodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
-      in
-      lib.mapAttrs (name: node: defaults // node) allNodes;
+    deploy = {
+      defaults = {
+        sshUser = "root";
+        magicRollback = true;
+      };
+      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
+    };
 
     # == Flake Checks for Deploy-RS ==
     checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
