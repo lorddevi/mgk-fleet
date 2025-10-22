@@ -19,7 +19,7 @@ After consideration, we have chosen `attic` as the caching server software. It i
 To manage complexity, the implementation is broken into four stages:
 
 *   **Stage 1 [COMPLETED]:** Deploy a basic, functional `attic` server on the `nix-cache` host. This includes the full, zero-touch automation of the initial server setup (token generation, cache creation).
-*   **Stage 2 (Next):** Configure client hosts to use the new cache and verify that it is working correctly.
+*   **Stage 2 (In Progress):** Configure client hosts to use the new cache and verify that it is working correctly.
 *   **Stage 3 (Future Quest):** Develop a workflow and scripts (`populate-binary-cache.sh`) to easily and automatically populate the cache with required packages.
 *   **Stage 4 (Future Quest):** Enhance the `attic` server by migrating its backend to PostgreSQL and its storage to a self-hosted S3-compatible service like MinIO.
 
@@ -54,7 +54,7 @@ The most significant challenge was a subtle, multi-layered race condition during
 **Solution:** After many failed attempts at more delicate solutions, we settled on a heavy-handed, but maximally robust, strategy. The bootstrap script now intentionally restarts the `atticd` service after a brief pause.
 
 The sequence is as follows:
-1.  The script performs a sanity check to ensure `atticd` is listening.
+1.  The script performs a sanity check to ensure `atticd` is listening and responsive.
 2.  It pauses for 2 seconds.
 3.  It issues `systemctl restart atticd.service`.
 4.  It performs the sanity check *again*, waiting for the freshly restarted server to be ready.
@@ -83,9 +83,9 @@ in # ...
 
 We discovered several other `systemd` behaviors that required specific solutions:
 
-*   **One-Shot Condition:** To ensure the bootstrap service only runs once, we use `ConditionPathExists=!/persist/etc/attic/ld-master.token`. However, this check was running before ZFS datasets were mounted. We solved this by adding `zfs-mount.service` to the `after` and `wants` directives of the service.
+*   **One-Shot Condition:** To ensure the bootstrap service only runs once, we use `ConditionPathExists=!/persist/etc/attic/<hostname>_master_ld.token`. However, this check was running before ZFS datasets were mounted. We solved this by adding `zfs-mount.service` to the `after` and `wants` directives of the service.
 *   **`$HOME` Environment:** The script failed because it needed the `$HOME` variable to run `attic login`. We solved this by adding `Environment = "HOME=/root";` to the `serviceConfig`.
-*   **Declarative Symlink:** To ensure the admin token at `/persist/etc/attic/ld-master.token` is always linked to `/etc/attic/ld-master.token` after our ephemeral reboots, we added a `systemd.tmpfiles.rules` entry to create the link on every boot.
+*   **Declarative Symlink:** To ensure the admin token is always linked to `/etc/attic/`, we added a `systemd.tmpfiles.rules` entry to create the link on every boot.
 
 ## 5. Progress Log
 
@@ -97,11 +97,11 @@ We discovered several other `systemd` behaviors that required specific solutions
 *   **[COMPLETED]** Implemented and debugged the one-shot `systemd` service, solving multiple environment and timing issues.
 *   **[COMPLETED]** Solved the final race condition by implementing a service restart strategy within the bootstrap script.
 *   **[COMPLETED]** **Stage 1 is complete.** The `nix-cache` host now deploys into a fully autonomous, operational state with no manual intervention required.
+*   **[COMPLETED]** Created the `bin/attic-fetch-client-keys` script to retrieve the public key and admin token from a deployed server.
 
 ## 6. Next Steps
 
-With the server-side automation complete, the next quest is **Stage 2: Client Configuration**.
+With the server-side automation and key retrieval script complete, the next quest is the final part of **Stage 2: Client Configuration**.
 
-1.  **Create `bin/attic-fetch-keys`:** Create a new script to replace the obsolete `attic-fetch-pub-key`. This script will connect to a running `nix-cache` server and fetch both the `master` cache's public key and the `ld-master.token` admin token. It will save them to `secrets/attic/`.
-2.  **Refactor `hosts/common/attic-client.nix`:** Rewrite the common client configuration module to be functional. It should read the public key from `secrets/attic/master.pub` and configure all hosts in the fleet to use `nix-cache.mgk.global` as a substituter.
-3.  **Enable Client Configuration:** Re-enable the `attic-client.nix` import in `hosts/common/default.nix` to activate the binary cache across the entire fleet.
+1.  **Refactor `hosts/common/attic-client.nix`:** Rewrite the common client configuration module to be functional. It should read the public key from `secrets/attic/nix-cache_master.pub` and configure all hosts in the fleet to use `nix-cache.mgk.global` as a substituter.
+2.  **Enable Client Configuration:** Re-enable the `attic-client.nix` import in `hosts/common/default.nix` to activate the binary cache across the entire fleet.

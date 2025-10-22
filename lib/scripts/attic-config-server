@@ -83,7 +83,7 @@ _set_vars() {
     _TOKEN_SUBJECT="ld"
     _log "TOKEN_SUBJECT=${_TOKEN_SUBJECT}"
     
-    _TOKEN_FILENAME="${_TOKEN_SUBJECT}-${_CACHE_NAME}.token"
+    _TOKEN_FILENAME="${HOSTNAME}_${_CACHE_NAME}_${_TOKEN_SUBJECT}.token"
     _log "TOKEN_FILENAME=${_TOKEN_FILENAME}"
     
     _TOKEN_DIR="/persist/etc/attic"

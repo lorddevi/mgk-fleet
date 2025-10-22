@@ -8,6 +8,5 @@
     ./nix-daemon.nix
     ./pkgs-base.nix
     ./users.nix
-    # ./attic-client.nix # Temporarily disabled for bootstrapping
   ];
 }

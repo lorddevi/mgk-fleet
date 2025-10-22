@@ -123,7 +123,7 @@ fi
 # Execute the deployment
 echo -e "\n${GREEN}Starting deployment to $HOSTNAME ($TARGET_IP)...${NC}"
 set -x  # Show the command being executed
-nixos-anywhere --flake ".#$HOSTNAME" "root@$TARGET_IP"
+nixos-anywhere --no-substitute-on-destination --flake ".#$HOSTNAME" "root@$TARGET_IP"
 DEPLOYMENT_EXIT_CODE=$?
 set +x
 

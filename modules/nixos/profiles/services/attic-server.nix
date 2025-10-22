@@ -28,9 +28,12 @@ in
       script = "${attic-config-server-pkg}/bin/attic-config-server -v";
         serviceConfig = {
           Type = "oneshot";
-          # Only run if the admin token doesn't exist.
-          ConditionPathExists = "!/persist/etc/attic/ld-master.token";
-          Environment = "HOME=/root";
+          # Only run if the admin token doesn't exist, using the new name format.
+          ConditionPathExists = "!/persist/etc/attic/${hostName}_master_ld.token";
+          Environment = [ 
+            "HOME=/root"
+            "HOSTNAME=${hostName}"
+          ];
         };
       after = [ "network-online.target" "atticd.service" "zfs-mount.service" ];
       wants = [ "network-online.target" "atticd.service" "zfs-mount.service" ];
@@ -84,7 +87,7 @@ in
 
     # Declaratively create the symlink for the admin token on every boot.
     systemd.tmpfiles.rules = [
-      "L /etc/attic/ld-master.token - - - - /persist/etc/attic/ld-master.token"
+      "L /etc/attic/${hostName}_master_ld.token - - - - /persist/etc/attic/${hostName}_master_ld.token"
     ];
   };
 }
