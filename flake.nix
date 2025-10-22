@@ -36,9 +36,6 @@
 
     # Import the function that generates our deployment nodes
     mkDeployNodes = import ./lib/deployment.nix;
-
-    # Define the system architecture for consistency
-    system = nixpkgs.system;
   in
   {
     # == NixOS Systems ==
@@ -52,6 +49,9 @@
       };
       nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
     };
+
+    # == Flake Checks for Deploy-RS ==
+    checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
 
     # == devShell for the control node ==
     devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {
