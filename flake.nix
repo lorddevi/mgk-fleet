@@ -27,9 +27,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    attic = {
-      url = "github:zhaofengli/attic";
-    };
   };
 
   outputs = { self, nixpkgs, sops-nix, ... }@inputs:
@@ -58,7 +55,7 @@
       packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
         inputs.deploy-rs.packages.x86_64-linux.default
-        inputs.attic.packages.x86_64-linux.attic
+        attic-client
         sops
         age
         jq
