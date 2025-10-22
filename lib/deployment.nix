@@ -3,7 +3,7 @@
 # This file contains a function that programmatically generates the
 # `nodes` attribute set for deploy-rs by reading the hosts directory.
 
-{ inputs, deploy-rs, nixpkgs }:
+{ inputs, deploy-rs, nixpkgs, system }:
 
 let
   # Read all entries in the ./hosts directory.

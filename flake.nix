@@ -29,7 +29,7 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, ... }:
+  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, system, ... }:
   let
     # Import the function that generates our NixOS systems
     mkNixosSystems = import ./lib/hosts.nix;
@@ -47,7 +47,7 @@
         sshUser = "root";
         magicRollback = true;
       };
-      nodes = mkDeployNodes { inherit inputs deploy-rs nixpkgs; };
+      nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
     };
 
     # == devShell for the control node ==
