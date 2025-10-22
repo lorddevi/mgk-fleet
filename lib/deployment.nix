@@ -28,7 +28,7 @@ let
       # Define the deployment profiles for this node.
       profiles.system = {
         user = "root"; # The SSH user for deployment
-        path = deploy-rs.lib.${nixpkgs.system}.activate.nixos inputs.self.nixosConfigurations.${hostName};
+        path = deploy-rs.lib.${system}.activate.nixos inputs.self.nixosConfigurations.${hostName};
       };
     };
 
