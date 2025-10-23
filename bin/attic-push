@@ -37,21 +37,21 @@ show_usage() {
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
-        case "$1" in
+        case "" in
             --help)
                 show_usage
                 exit 0
-                ;; 
+                ;;
             -h|--host)
-                TARGET_HOST="$2"; shift 2;; 
+                TARGET_HOST="$2"; shift 2;;
             -a|--address)
-                TARGET_ADDRESS="$2"; shift 2;; 
+                TARGET_ADDRESS="$2"; shift 2;;
             -p|--port)
-                TARGET_PORT="$2"; shift 2;; 
+                TARGET_PORT="$2"; shift 2;;
             -f|--force)
-                FORCE_PUSH=true; shift;; 
+                FORCE_PUSH=true; shift;;
             *)
-                echo "Error: Unknown option '$1'" >&2; show_usage; exit 1;; 
+                echo "Error: Unknown option ''" >&2; show_usage; exit 1;;
         esac
     done
 }
@@ -67,13 +67,9 @@ discover_host_info() {
 
     # Discover IP if not manually set
     if [ -z "$TARGET_ADDRESS" ]; then
-        # Use the explore-config script, which is the source of truth.
-        # Use '|| true' to prevent script exit if the option doesn't exist, and capture output.
-        # Use 'tr' to strip the quotes that nix eval adds to strings.
         TARGET_ADDRESS=$("$explore_script" "$TARGET_HOST" "mgk.networking.ipAddress" 2>/dev/null | tr -d '"') || true
     fi
 
-    # If still empty after trying to parse, prompt the user.
     if [ -z "$TARGET_ADDRESS" ]; then
         echo "Warning: Could not automatically discover IP address via explore-config." >&2
         read -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
@@ -84,16 +80,14 @@ discover_host_info() {
 
     # Discover Port if not manually set
     if [ -z "$TARGET_PORT" ]; then
-        # Use tr to strip list brackets and spaces and get only the number.
-        TARGET_PORT=$("$explore_script" "$TARGET_HOST" "services.openssh.ports" 2>/dev/null | tr -dc '0-9') || true
-        # If still empty, default to 22
+        # Use grep to find the first sequence of digits.
+        TARGET_PORT=$("$explore_script" "$TARGET_HOST" "services.openssh.ports" 2>/dev/null | grep -o '[0-9]*') || true
         if [ -z "$TARGET_PORT" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
             TARGET_PORT="22"
-        fi
+        }
     fi
 
-    # Assume root user for SSH, as is convention for fleet management.
     EXEC_PREFIX="ssh -t -p ${TARGET_PORT} root@${TARGET_ADDRESS}"
 }
 
@@ -129,8 +123,8 @@ confirm_push() {
 }
 
 execute_push() {
-    # The subshell must be escaped with a backslash (\$) so it executes on the remote host.
     local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} \
+\
 $(ls -d /nix/store/*/ | grep -v fake_nixpkgs)"
     echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
 
@@ -151,7 +145,8 @@ _main() {
         echo "Connecting to: root@${TARGET_ADDRESS}:${TARGET_PORT}"
     fi
     
-    echo "-------------------------------------------------"    
+    echo "-------------------------------------------------"
+    
     check_attic_config
     confirm_push
     execute_push
