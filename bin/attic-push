@@ -63,31 +63,29 @@ discover_host_info() {
         return
     fi
 
-    local host_config_path="${REPO_ROOT}/hosts/${TARGET_HOST}/default.nix"
+    local explore_script="${REPO_ROOT}/bin/explore-config"
 
     # Discover IP if not manually set
     if [ -z "$TARGET_ADDRESS" ]; then
-        if [ -f "$host_config_path" ]; then
-            # Use awk for robust parsing. It splits by '"' and prints the second field.
-            TARGET_ADDRESS=$(awk -F'"' '/mgk.networking.ipAddress *=/ {print $2}' "$host_config_path")
-        fi
+        # Use the explore-config script, which is the source of truth.
+        # Use '|| true' to prevent script exit if the option doesn't exist, and capture output.
+        # Use 'tr' to strip the quotes that nix eval adds to strings.
+        TARGET_ADDRESS=$("$explore_script" "$TARGET_HOST" "mgk.networking.ipAddress" 2>/dev/null | tr -d '"') || true
+    fi
 
-        # If still empty after trying to parse, prompt the user.
+    # If still empty after trying to parse, prompt the user.
+    if [ -z "$TARGET_ADDRESS" ]; then
+        echo "Warning: Could not automatically discover IP address via explore-config." >&2
+        read -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
         if [ -z "$TARGET_ADDRESS" ]; then
-            echo "Warning: Could not automatically discover IP address." >&2
-            read -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
-            if [ -z "$TARGET_ADDRESS" ]; then
-                echo "Error: Address cannot be empty." >&2; exit 1;
-            fi
+            echo "Error: Address cannot be empty." >&2; exit 1;
         fi
     fi
 
     # Discover Port if not manually set
     if [ -z "$TARGET_PORT" ]; then
-        if [ -f "$host_config_path" ]; then
-            # Use grep and tr to extract only the numbers from the line.
-            TARGET_PORT=$(grep 'services.openssh.ports' "$host_config_path" | tr -dc '0-9')
-        fi
+        # Use tr to strip list brackets and spaces and get only the number.
+        TARGET_PORT=$("$explore_script" "$TARGET_HOST" "services.openssh.ports" 2>/dev/null | tr -dc '0-9') || true
         # If still empty, default to 22
         if [ -z "$TARGET_PORT" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
@@ -96,18 +94,16 @@ discover_host_info() {
     fi
 
     # Assume root user for SSH, as is convention for fleet management.
-    # The -t flag allocates a pseudo-terminal, which is good practice.
     EXEC_PREFIX="ssh -t -p ${TARGET_PORT} root@${TARGET_ADDRESS}"
 }
 
 check_attic_config() {
     local expected_endpoint="http://${ATTIC_SERVER_HOST}:${ATTIC_SERVER_PORT}/${CACHE_NAME}"
-    echo "Verifying Attic configuration for cache '$CACHE_NAME' on host '$TARGET_HOST'ப்பான"
+    echo "Verifying Attic configuration for cache '$CACHE_NAME' on host '$TARGET_HOST'..."
 
     local command_to_run="attic cache info ${CACHE_NAME} 2>&1"
     local attic_info
 
-    # The EXEC_PREFIX handles both local (eval) and remote (ssh) cases
     attic_info=$($EXEC_PREFIX "$command_to_run")
 
     if echo "$attic_info" | grep -q "Binary Cache Endpoint: ${expected_endpoint}"; then
@@ -138,12 +134,11 @@ execute_push() {
 $(ls -d /nix/store/*/ | grep -v fake_nixpkgs)"
     echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
 
-    # EXEC_PREFIX handles both local and remote execution.
     $EXEC_PREFIX "$push_command"
 }
 
 _main() {
-    cd "$REPO_ROOT" # Ensure we are in the repository root
+    cd "$REPO_ROOT"
     parse_args "$@"
     discover_host_info
 
@@ -156,8 +151,7 @@ _main() {
         echo "Connecting to: root@${TARGET_ADDRESS}:${TARGET_PORT}"
     fi
     
-    echo "-------------------------------------------------"
-    
+    echo "-------------------------------------------------"    
     check_attic_config
     confirm_push
     execute_push
