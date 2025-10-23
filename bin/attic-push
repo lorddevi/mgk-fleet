@@ -19,7 +19,6 @@ TARGET_HOST="localhost"
 FORCE_PUSH=false
 TARGET_ADDRESS=""
 TARGET_PORT=""
-# This will be populated with the full SSH command for remote operations
 EXEC_PREFIX=""
 
 # --- FUNCTIONS ---
