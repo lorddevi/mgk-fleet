@@ -278,6 +278,12 @@ The `bin/` directory contains several scripts to simplify common tasks:
 
 ## Roadmap
 
+- **Enforce `VMSVGA` Graphics Controller for VirtualBox VMs:** Our testing has proven that the NixOS VirtualBox guest additions are optimized for the modern `VMSVGA` graphics controller. Using legacy controllers like `VBoxVGA` or `VBoxSVGA` causes the `vboxvideo` driver to fail, resulting in a frozen console on boot. All VM creation scripts and documentation should enforce the use of `VMSVGA`.
+
+- **Silence `systemd-resolved` Activation Warnings:** During boot, logs show `Activation via systemd failed for unit 'dbus-org.freedesktop.resolve1.service': Unit not found.`. This is a cosmetic warning that occurs because a component is trying to contact `systemd-resolved` via D-Bus, but we use `resolvconf` with NetworkManager for DNS. This should be investigated to silence the unnecessary warning.
+
+- **Investigate `EFI loader partition unknown` Message:** The `systemd-gpt-auto-generator` logs that it cannot find the `LoaderDevicePartUUID` EFI variable. While this is harmless in our ZFS-based boot setup (as the system correctly finds its root partition), we should explore if this variable can be set via the bootloader to achieve a perfectly clean boot log.
+
 This section outlines future goals and advanced features to be implemented in MGK Fleet.
 
 ### Implement Local Binary Cache

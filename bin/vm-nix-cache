@@ -65,6 +65,7 @@ create_vm() {
 
     echo "Configuring VM settings..."
     VBoxManage.exe modifyvm "$VM_NAME" --memory $RAM_MB --cpus $CPUS --firmware efi
+    VBoxManage.exe modifyvm "$VM_NAME" --graphicscontroller vmsvga
     VBoxManage.exe modifyvm "$VM_NAME" --vram 16
     VBoxManage.exe modifyvm "$VM_NAME" --nic1 bridged --bridge-adapter1 "$BRIDGE_ADAPTER_NAME"
     VBoxManage.exe modifyvm "$VM_NAME" --mac-address1 "$MAC_ADDRESS"
