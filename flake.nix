@@ -19,46 +19,25 @@
       url = "github:nix-community/nixos-anywhere";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, sops-nix, deploy-rs, system, ... }:
-    let
-      # Import the function that generates our NixOS systems
-      mkNixosSystems = import ./lib/hosts.nix;
-  
-      # Import the function that generates our deployment nodes
-      mkDeployNodes = import ./lib/deployment.nix;
-  
-      lib = nixpkgs.lib;
-    in
-    {
-      # == NixOS Systems ==
-      nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
-  
-      # == Deploy-RS Configuration ==
-      deploy = {
-        defaults = {
-          sshUser = "root";
-          magicRollback = true;
-        };
-        nodes = mkDeployNodes { inherit inputs nixpkgs deploy-rs system; };
-      };
-  
-      # == Flake Checks for Deploy-RS ==
-      checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
-  
-      # == devShell for the control node ==
-      devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {      packages = with nixpkgs.legacyPackages.x86_64-linux; [
+  outputs = { self, nixpkgs, sops-nix, ... }@inputs:
+  let
+    # Import the function that generates our NixOS systems
+    mkNixosSystems = import ./lib/hosts.nix;
+  in
+  {
+    # == NixOS Systems ==
+    nixosConfigurations = mkNixosSystems { inherit nixpkgs inputs; };
+
+    # == devShell for the control node ==
+    devShells.x86_64-linux.default = nixpkgs.legacyPackages.x86_64-linux.mkShell {
+      packages = with nixpkgs.legacyPackages.x86_64-linux; [
         inputs.nixos-anywhere.packages.x86_64-linux.default
-        inputs.deploy-rs.packages.x86_64-linux.default
         attic-client
         sops
         age
