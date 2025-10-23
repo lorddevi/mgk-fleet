@@ -64,8 +64,10 @@ discover_host_info() {
 
     local explore_script="${REPO_ROOT}/bin/explore-config"
 
+    echo "Evaluating configuration for '$TARGET_HOST'..."
+
     if [ -z "$TARGET_ADDRESS" ]; then
-        TARGET_ADDRESS=$("$explore_script" "$TARGET_HOST" "mgk.networking.ipAddress" 2>/dev/null | tr -d '"') || true
+        TARGET_ADDRESS=$("$explore_script" --json "$TARGET_HOST" "mgk.networking.ipAddress" | jq -r '.') || true
     fi
 
     if [ -z "$TARGET_ADDRESS" ]; then
@@ -77,8 +79,8 @@ discover_host_info() {
     fi
 
     if [ -z "$TARGET_PORT" ]; then
-        TARGET_PORT=$("$explore_script" "$TARGET_HOST" "services.openssh.ports" 2>/dev/null | sed 's/[^0-9]*//g') || true
-        if [ -z "$TARGET_PORT" ]; then
+        TARGET_PORT=$("$explore_script" --json "$TARGET_HOST" "services.openssh.ports" | jq '.[0]') || true
+        if [ -z "$TARGET_PORT" ] || [ "$TARGET_PORT" = "null" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
             TARGET_PORT="22"
         fi
@@ -130,12 +132,13 @@ execute_push() {
 _main() {
     cd "$REPO_ROOT"
     parse_args "$@"
-    discover_host_info
-
+    
     echo "-------------------------------------------------"
     echo "Attic Store Push Utility"
     echo "Target Host: $TARGET_HOST"
     echo "Attic Cache: $CACHE_NAME"
+
+    discover_host_info
 
     if [ "$TARGET_HOST" != "localhost" ]; then
         echo "Connecting to: root@${TARGET_ADDRESS}:${TARGET_PORT}"

@@ -46,12 +46,26 @@ for arg in "$@"; do
     fi
 done
 
+# Check for --json flag for machine-readable output
+JSON_OUTPUT=false
+for arg in "$@"; do
+    if [[ "$arg" == "--json" ]]; then
+        JSON_OUTPUT=true
+        # Suppress warnings when output is JSON
+        SHOW_WARNINGS=false
+    fi
+done
+
 # Now process arguments
 POSITIONAL=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --show-warnings)
             # Already handled above
+            shift
+            ;;
+        --json)
+            # Will be handled by the JSON_OUTPUT flag
             shift
             ;;
         --help|-h)
@@ -168,9 +182,13 @@ if [ -z "${OPTION_PATH:-}" ]; then
     echo -e "\n${YELLOW}... (output truncated, use a specific option path to see more)${NC}"
 else
     # Show specific option if requested
-    echo -e "${GREEN}Evaluating option '$OPTION_PATH' for '$HOSTNAME'...${NC}"
-    if ! run_nix_eval ".#nixosConfigurations.$HOSTNAME.config.$OPTION_PATH"; then
-        echo -e "${RED}Error: Failed to evaluate option '$OPTION_PATH' for '$HOSTNAME'${NC}" >&2
-        exit 1
+    if [ "$JSON_OUTPUT" = true ]; then
+        nix eval --json ".#nixosConfigurations.$HOSTNAME.config.$OPTION_PATH" --show-trace 2>/dev/null
+    else
+        echo -e "${GREEN}Evaluating option '$OPTION_PATH' for '$HOSTNAME'...${NC}"
+        if ! run_nix_eval ".#nixosConfigurations.$HOSTNAME.config.$OPTION_PATH"; then
+            echo -e "${RED}Error: Failed to evaluate option '$OPTION_PATH' for '$HOSTNAME'${NC}" >&2
+            exit 1
+        fi
     fi
 fi
