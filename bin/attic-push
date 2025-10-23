@@ -15,11 +15,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 
 # --- GLOBAL VARIABLES ---
-TARGET_HOST="localhost" # Default to local execution
+TARGET_HOST="localhost"
 FORCE_PUSH=false
-# These can be set by command-line args or discovered
 TARGET_ADDRESS=""
 TARGET_PORT=""
+# This will be populated with the full SSH command for remote operations
+EXEC_PREFIX=""
 
 # --- FUNCTIONS ---
 
@@ -41,52 +42,41 @@ parse_args() {
             --help)
                 show_usage
                 exit 0
-                ;;
+                ;; 
             -h|--host)
-                TARGET_HOST="$2"; shift 2;;
+                TARGET_HOST="$2"; shift 2;; 
             -a|--address)
-                TARGET_ADDRESS="$2"; shift 2;;
+                TARGET_ADDRESS="$2"; shift 2;; 
             -p|--port)
-                TARGET_PORT="$2"; shift 2;;
+                TARGET_PORT="$2"; shift 2;; 
             -f|--force)
-                FORCE_PUSH=true; shift;;
+                FORCE_PUSH=true; shift;; 
             *)
-                echo "Error: Unknown option 	rifluoromethyl '$1'" >&2; show_usage; exit 1;;
+                echo "Error: Unknown option '$1'" >&2; show_usage; exit 1;; 
         esac
     done
 }
 
 discover_host_info() {
+    # This function is only for remote hosts
     if [ "$TARGET_HOST" = "localhost" ]; then
-        TARGET_ADDRESS="localhost"
+        EXEC_PREFIX="eval"
         return
     fi
 
     local host_config_path="${REPO_ROOT}/hosts/${TARGET_HOST}/default.nix"
 
-    if [ ! -f "$host_config_path" ]; then
-        echo "Warning: Host configuration file not found at 	rifluoromethyl '$host_config_path'" >&2
-        # If address was not manually provided, we must ask for it.
-        if [ -z "$TARGET_ADDRESS" ]; then
-            read -p "Enter the IP address or hostname for 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl: " TARGET_ADDRESS
-            if [ -z "$TARGET_ADDRESS" ]; then
-                echo "Error: Address cannot be empty." >&2; exit 1;
-            fi
-        fi
-        # If port was not manually provided, assume default.
-        if [ -z "$TARGET_PORT" ]; then
-            TARGET_PORT="22"
-        fi
-        return
-    fi
-
     # Discover IP if not manually set
     if [ -z "$TARGET_ADDRESS" ]; then
-        # Use grep and sed to extract the value. This is brittle but avoids a nix-eval dependency.
-        TARGET_ADDRESS=$(grep 'mgk.networking.ipAddress' "$host_config_path" | sed -E 's/.*=\s*"([^"]+)".*/\1/')
+        if [ -f "$host_config_path" ]; then
+            # Use awk for robust parsing. It splits by '"' and prints the second field.
+            TARGET_ADDRESS=$(awk -F'"' '/mgk.networking.ipAddress *=/ {print $2}' "$host_config_path")
+        fi
+
+        # If still empty after trying to parse, prompt the user.
         if [ -z "$TARGET_ADDRESS" ]; then
-            echo "Warning: Could not automatically discover IP address from config file." >&2
-            read -p "Enter the IP address or hostname for 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl: " TARGET_ADDRESS
+            echo "Warning: Could not automatically discover IP address." >&2
+            read -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
             if [ -z "$TARGET_ADDRESS" ]; then
                 echo "Error: Address cannot be empty." >&2; exit 1;
             fi
@@ -95,34 +85,37 @@ discover_host_info() {
 
     # Discover Port if not manually set
     if [ -z "$TARGET_PORT" ]; then
-        # This looks for the *first* port in the list.
-        TARGET_PORT=$(grep 'services.openssh.ports' "$host_config_path" | sed -E 's/.*=\s*\[\s*([0-9]+).*/\1/')
+        if [ -f "$host_config_path" ]; then
+            # Use grep and tr to extract only the numbers from the line.
+            TARGET_PORT=$(grep 'services.openssh.ports' "$host_config_path" | tr -dc '0-9')
+        fi
+        # If still empty, default to 22
         if [ -z "$TARGET_PORT" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
             TARGET_PORT="22"
         fi
     fi
+
+    # Assume root user for SSH, as is convention for fleet management.
+    # The -t flag allocates a pseudo-terminal, which is good practice.
+    EXEC_PREFIX="ssh -t -p ${TARGET_PORT} root@${TARGET_ADDRESS}"
 }
 
 check_attic_config() {
     local expected_endpoint="http://${ATTIC_SERVER_HOST}:${ATTIC_SERVER_PORT}/${CACHE_NAME}"
-    echo "Verifying Attic configuration for cache 	rifluoromethyl '$CACHE_NAME'	rifluoromethyl on host 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl..."
+    echo "Verifying Attic configuration for cache '$CACHE_NAME' on host '$TARGET_HOST'ப்பான"
 
-    local attic_info
     local command_to_run="attic cache info ${CACHE_NAME} 2>&1"
+    local attic_info
 
-    if [ "$TARGET_HOST" = "localhost" ]; then
-        attic_info=$(eval "$command_to_run")
-    else
-        # Assume root user for SSH, as is convention for fleet management.
-        attic_info=$(ssh -p "$TARGET_PORT" "root@${TARGET_ADDRESS}" "$command_to_run")
-    fi
+    # The EXEC_PREFIX handles both local (eval) and remote (ssh) cases
+    attic_info=$($EXEC_PREFIX "$command_to_run")
 
     if echo "$attic_info" | grep -q "Binary Cache Endpoint: ${expected_endpoint}"; then
         echo "✅ Configuration confirmed."
     else
-        echo "❌ Error: Attic configuration on 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl is incorrect." >&2
-        echo "Expected endpoint: 	rifluoromethyl '${expected_endpoint}'	rifluoromethyl" >&2
+        echo "❌ Error: Attic configuration on '$TARGET_HOST' is incorrect." >&2
+        echo "Expected endpoint: '${expected_endpoint}'" >&2
         echo "--- Received output: ---" >&2
         echo "$attic_info" >&2
         exit 1
@@ -134,40 +127,39 @@ confirm_push() {
         echo "Skipping confirmation due to --force flag."
         return 0
     fi
-    read -p "Are you sure you want to push the Nix store from 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl? (y/N) " response
+    read -p "Are you sure you want to push the Nix store from '$TARGET_HOST'? (y/N) " response
     if [[ ! "$response" =~ ^[Yy]$ ]]; then
         echo "Aborted by user."; exit 1;
     fi
 }
 
 execute_push() {
-    local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} \\\\$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)"
-    echo "--- Starting Nix store push from 	rifluoromethyl '$TARGET_HOST'	rifluoromethyl... ---"
+    # The subshell must be escaped with a backslash (\$) so it executes on the remote host.
+    local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} \
+$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)"
+    echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
 
-    if [ "$TARGET_HOST" = "localhost" ]; then
-        eval "$push_command"
-    else
-        ssh -t -p "$TARGET_PORT" "root@${TARGET_ADDRESS}" "$push_command"
-    fi
+    # EXEC_PREFIX handles both local and remote execution.
+    $EXEC_PREFIX "$push_command"
 }
 
 _main() {
     cd "$REPO_ROOT" # Ensure we are in the repository root
     parse_args "$@"
-    
+    discover_host_info
+
     echo "-------------------------------------------------"
     echo "Attic Store Push Utility"
     echo "Target Host: $TARGET_HOST"
     echo "Attic Cache: $CACHE_NAME"
 
     if [ "$TARGET_HOST" != "localhost" ]; then
-        discover_host_info
         echo "Connecting to: root@${TARGET_ADDRESS}:${TARGET_PORT}"
     fi
     
     echo "-------------------------------------------------"
     
-    check_attic_config "$TARGET_HOST"
+    check_attic_config
     confirm_push
     execute_push
 
