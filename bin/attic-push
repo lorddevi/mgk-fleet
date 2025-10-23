@@ -37,21 +37,21 @@ show_usage() {
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
-        case "" in
+        case "$1" in
             --help)
                 show_usage
                 exit 0
-                ;;
+                ;; 
             -h|--host)
-                TARGET_HOST="$2"; shift 2;;
+                TARGET_HOST="$2"; shift 2;; 
             -a|--address)
-                TARGET_ADDRESS="$2"; shift 2;;
+                TARGET_ADDRESS="$2"; shift 2;; 
             -p|--port)
-                TARGET_PORT="$2"; shift 2;;
+                TARGET_PORT="$2"; shift 2;; 
             -f|--force)
-                FORCE_PUSH=true; shift;;
+                FORCE_PUSH=true; shift;; 
             *)
-                echo "Error: Unknown option ''" >&2; show_usage; exit 1;;
+                echo "Error: Unknown option '$1'" >&2; show_usage; exit 1;; 
         esac
     done
 }
@@ -80,12 +80,11 @@ discover_host_info() {
 
     # Discover Port if not manually set
     if [ -z "$TARGET_PORT" ]; then
-        # Use grep to find the first sequence of digits.
         TARGET_PORT=$("$explore_script" "$TARGET_HOST" "services.openssh.ports" 2>/dev/null | grep -o '[0-9]*') || true
         if [ -z "$TARGET_PORT" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
             TARGET_PORT="22"
-        }
+        fi
     fi
 
     EXEC_PREFIX="ssh -t -p ${TARGET_PORT} root@${TARGET_ADDRESS}"
@@ -124,7 +123,6 @@ confirm_push() {
 
 execute_push() {
     local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} \
-\
 $(ls -d /nix/store/*/ | grep -v fake_nixpkgs)"
     echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
 
