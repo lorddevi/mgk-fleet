@@ -24,6 +24,7 @@ show_help() {
     echo -e "Example: $0 nixos-01 networking.hostName"
     echo -e "\nAvailable options:"
     echo -e "  --show-warnings   Display Nix evaluation warnings (hidden by default)"
+    echo -e "  --json            Output raw JSON for machine consumption (suppresses warnings)"
     echo -e "  --help            Show this help message"
     echo -e "\nAvailable configurations:"
     # List only directories in hosts/ that don't contain .nix extension
@@ -32,7 +33,7 @@ show_help() {
 
 # Parse command line arguments
 SHOW_WARNINGS=false
-HOSTNAME=""
+HOTNAME=""
 OPTION_PATH=""
 
 # First, check for --help or -h
@@ -63,24 +64,24 @@ while [[ $# -gt 0 ]]; do
         --show-warnings)
             # Already handled above
             shift
-            ;;
+            ;; 
         --json)
             # Will be handled by the JSON_OUTPUT flag
             shift
-            ;;
+            ;; 
         --help|-h)
             # Already handled above
             shift
-            ;;
+            ;; 
         -*)
             echo -e "${RED}Error: Unknown option $1${NC}" >&2
             show_help
             exit 1
-            ;;
+            ;; 
         *)
             POSITIONAL+=("$1")
             shift
-            ;;
+            ;; 
     esac
 done
 
@@ -163,7 +164,7 @@ run_nix_eval() {
 # Build the evaluation command
 if [ -z "${OPTION_PATH:-}" ]; then
     # Show entire config if no specific option is requested
-    echo -e "${GREEN}Evaluating configuration for '$HOSTNAME'...${NC} (this may take a moment)"
+    echo -e "${GREEN}Evaluating configuration for '$HOSTNAME'...${NC}" (this may take a moment)"
     echo -e "${YELLOW}Note: Warnings are hidden by default. Use --show-warnings to see them.${NC}"
     echo -e "${YELLOW}Tip: To explore specific options, try: $0 $HOSTNAME <option_path>${NC}"
     
