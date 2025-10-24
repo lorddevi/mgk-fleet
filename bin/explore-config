@@ -164,7 +164,7 @@ run_nix_eval() {
 # Build the evaluation command
 if [ -z "${OPTION_PATH:-}" ]; then
     # Show entire config if no specific option is requested
-    echo -e "${GREEN}Evaluating configuration for '$HOSTNAME'...${NC}" (this may take a moment)"
+    echo -e "${GREEN}Evaluating configuration for '$HOSTNAME'...${NC} (this may take a moment)"
     echo -e "${YELLOW}Note: Warnings are hidden by default. Use --show-warnings to see them.${NC}"
     echo -e "${YELLOW}Tip: To explore specific options, try: $0 $HOSTNAME <option_path>${NC}"
     
@@ -181,6 +181,7 @@ if [ -z "${OPTION_PATH:-}" ]; then
     # Show top-level configuration attributes
     run_nix_eval ".#nixosConfigurations.$HOSTNAME.config" | head -n 20
     echo -e "\n${YELLOW}... (output truncated, use a specific option path to see more)${NC}"
+fi
 else
     # Show specific option if requested
     if [ "$JSON_OUTPUT" = true ]; then
