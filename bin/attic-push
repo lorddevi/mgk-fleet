@@ -19,7 +19,6 @@ TARGET_HOST="localhost"
 FORCE_PUSH=false
 TARGET_ADDRESS=""
 TARGET_PORT=""
-EXEC_PREFIX=""
 
 # --- FUNCTIONS ---
 
@@ -58,7 +57,6 @@ parse_args() {
 
 discover_host_info() {
     if [ "$TARGET_HOST" = "localhost" ]; then
-        EXEC_PREFIX="eval"
         return
     fi
 
@@ -85,8 +83,6 @@ discover_host_info() {
             TARGET_PORT="22"
         fi
     fi
-
-    EXEC_PREFIX="ssh -t -p ${TARGET_PORT} root@${TARGET_ADDRESS}"
 }
 
 check_attic_config() {
@@ -96,7 +92,11 @@ check_attic_config() {
     local command_to_run="attic cache info ${CACHE_NAME} 2>&1"
     local attic_info
 
-    attic_info=$($EXEC_PREFIX "$command_to_run")
+    if [ "$TARGET_HOST" = "localhost" ]; then
+        attic_info=$(eval "$command_to_run")
+    else
+        attic_info=$(ssh -p "$TARGET_PORT" "root@${TARGET_ADDRESS}" "$command_to_run")
+    fi
 
     if echo "$attic_info" | grep -q "Binary Cache Endpoint: ${expected_endpoint}"; then
         echo "✅ Configuration confirmed."
@@ -121,12 +121,20 @@ confirm_push() {
 }
 
 execute_push() {
-    local store_paths
-    store_paths=$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)
-    local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} ${store_paths}"
+    # This command is complex due to the subshell. It must be escaped carefully for SSH.
+    local push_sub_command='$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)'
+    local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} ${push_sub_command}"
+    
     echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
 
-    $EXEC_PREFIX "$push_command"
+    if [ "$TARGET_HOST" = "localhost" ]; then
+        # For local execution, we can use eval to correctly process the subshell.
+        eval "$push_command"
+    else
+        # For remote execution, we pass the entire command string to be executed by the remote shell.
+        # Using ssh -t allocates a pseudo-terminal to ensure we see the interactive output.
+        ssh -t -p "${TARGET_PORT}" "root@${TARGET_ADDRESS}" "${push_command}"
+    fi
 }
 
 _main() {
