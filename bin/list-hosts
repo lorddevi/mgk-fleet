@@ -20,30 +20,34 @@ trap '_uwu_exit' EXIT
 # Parse command-line arguments for verbosity
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -v|--verbose)
-      if [[ -n "$2" && "$2" =~ ^[0-3]$ ]]; then
-        uwu_set_verbosity "$2"
-        shift 2
-      else
-        _uwu 1 "Error: --verbose requires a number between 0 and 3."
-        exit 1
-      fi
-      ;; 
-    -h|--help)
-      _uwu 2 "Usage: list-hosts [-v <level>] [-h|--help]"
-      _uwu 2 "Lists available hosts in the mgk-fleet project."
-      _uwu 2 "  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2."
-      _uwu 2 "  -h, --help             Display this help message."
-      exit 0
-      ;; 
-    *)
-      _uwu 1 "Unknown option: $1"
-      _uwu 2 "For help, run: list-hosts --help"
-      exit 1
-      ;; 
-esac
-done
-
+        -v|--verbose)
+          if [[ -n "$2" && "$2" =~ ^[0-3]$ ]]; then
+            uwu_set_verbosity "$2"
+            shift 2
+          else
+            _uwu 1 "Error: --verbose requires a number between 0 and 3."
+            exit 1
+          fi
+          ;;
+        -s|--silent)
+          uwu_set_verbosity 0
+          shift
+          ;;
+        -h|--help)
+          _uwu 2 "Usage: list-hosts [-v <level>] [-s|--silent] [-h|--help]"
+          _uwu 2 "Lists available hosts in the mgk-fleet project."
+          _uwu 2 "  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2."
+          _uwu 2 "  -s, --silent           Suppress all output from _uwu functions."
+          _uwu 2 "  -h, --help             Display this help message."
+          exit 0
+          ;;
+        *)
+          _uwu 1 "Unknown option: $1"
+          _uwu 2 "For help, run: list-hosts --help"
+          exit 1
+          ;;
+      esac
+    done
 # --- MAIN LOGIC ---
 _uwu 2 "Listing available hosts..."
 

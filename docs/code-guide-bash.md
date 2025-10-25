@@ -19,7 +19,7 @@ This document outlines the coding standards and best practices for writing Bash 
 
 ## 3. Naming Conventions
 
-*   **Kebab Case:** All functions and variables should follow `kebab-case` (e.g., `my-variable-name`, `my-function-name`).
+*   **Snake Case:** All functions and variables should follow `snake_case` (e.g., `my_variable_name`, `my_function_name`). This replaces the previous preference for `kebab-case` to avoid potential parsing issues in certain Bash contexts.
 *   **Local Scope Prefix (Script-Specific):** Variables and functions that are local to a specific script (not intended for sourcing or external use) should be prefixed with a single hyphen (e.g., `_script-based-variable`, `_local-script-function`).
 *   **Local Scope Prefix (Function-Specific):** Variables that are localized to a specific function should be prefixed with two hyphens (e.g., `__local-variable`).
 *   **Lowercase:** All function names should be in lowercase.
@@ -37,6 +37,7 @@ This document outlines the coding standards and best practices for writing Bash 
     *   **Usage:** `_uwu <level> "<message>"` (e.g., `_uwu 2 "Starting script..."`)
     *   **Levels:** `1` (Error/Warning), `2` (Info - default), `3` (Debug).
 *   **Verbosity Control:** Scripts should support `-v [num]` or `--verbose [num]` command-line options to set the verbosity level using `uwu_set_verbosity` (also sourced from `bin/functions/_uwu`). Default verbosity should be `2` (Info).
+*   **Silent Option:** All scripts should support a `-s` or `--silent` command-line option. When present, this option must set the `_uwu` verbosity level to `0` (silent) using `uwu_set_verbosity 0`, suppressing all `_uwu` output.
 *   **Help Page (`-h`, `--help`):** Every script must support `-h` and `--help` options to display a help page. This page should summarize the script's purpose for users.
 *   **Destructive Actions Confirmation:** Scripts performing potentially destructive actions must ask for user confirmation. Provide a non-interactive option (`-y`, `--yes`) to automatically accept all confirmations. Confirmations should be positively worded (e.g., "This could be destructive. Are you sure you want to continue?").
 
