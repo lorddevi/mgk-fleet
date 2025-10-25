@@ -1,10 +1,12 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # A script to push the Nix store of a local or remote host to the master Attic cache.
+# This is a sacred duty, like carrying the Ring to Mordor, but for Nix packages.
 
-# Exit immediately if a command fails.
+# Exit immediately if a command fails. We are not sentimental.
 set -e
 
 # --- CONFIGURATION ---
+# The coordinates of our Barad-dûr, the Attic server.
 ATTIC_SERVER_HOST="10.1.0.29"
 CACHE_NAME="master"
 ATTIC_SERVER_PORT="8080"
@@ -55,6 +57,8 @@ parse_args() {
     done
 }
 
+# discover_host_info() - The Palantír of our script.
+# It peers into the configuration of the target host to find its IP address and SSH port.
 discover_host_info() {
     if [ "$TARGET_HOST" = "localhost" ]; then
         return
@@ -62,32 +66,37 @@ discover_host_info() {
 
     local explore_script="${REPO_ROOT}/bin/explore-config"
 
-    echo "Evaluating configuration for '$TARGET_HOST'..."
+    echo "---> Peering into the configuration of '$TARGET_HOST'..."
 
     if [ -z "$TARGET_ADDRESS" ]; then
+        echo "---> Attempting to discover IP address..."
         TARGET_ADDRESS=$("$explore_script" --json "$TARGET_HOST" "mgk.networking.ipAddress" | jq -r '.') || true
-    fi
-
-    if [ -z "$TARGET_ADDRESS" ]; then
-        echo "Warning: Could not automatically discover IP address via explore-config." >&2
-        read -r -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
         if [ -z "$TARGET_ADDRESS" ]; then
-            echo "Error: Address cannot be empty." >&2; exit 1;
+            echo "Warning: Could not automatically discover IP address via explore-config." >&2
+            read -r -p "Enter the IP address or hostname for '$TARGET_HOST': " TARGET_ADDRESS
+            if [ -z "$TARGET_ADDRESS" ]; then
+                echo "Error: Address cannot be empty." >&2; exit 1;
+            fi
+        else
+            echo "---> Found IP address: $TARGET_ADDRESS"
         fi
     fi
 
     if [ -z "$TARGET_PORT" ]; then
+        echo "---> Attempting to discover SSH port..."
         TARGET_PORT=$("$explore_script" --json "$TARGET_HOST" "services.openssh.ports" | jq '.[0]') || true
         if [ -z "$TARGET_PORT" ] || [ "$TARGET_PORT" = "null" ]; then
             echo "Warning: Could not discover SSH port. Defaulting to 22." >&2
             TARGET_PORT="22"
+        else
+            echo "---> Found SSH port: $TARGET_PORT"
         fi
     fi
 }
 
 check_attic_config() {
     local expected_endpoint="http://${ATTIC_SERVER_HOST}:${ATTIC_SERVER_PORT}/${CACHE_NAME}"
-    echo "Verifying Attic configuration for cache '$CACHE_NAME' on host '$TARGET_HOST'..."
+    echo "---> Verifying Attic configuration for cache '$CACHE_NAME' on host '$TARGET_HOST'..."
 
     local command_to_run="attic cache info ${CACHE_NAME} 2>&1"
     local attic_info
@@ -99,9 +108,9 @@ check_attic_config() {
     fi
 
     if echo "$attic_info" | grep -q "Binary Cache Endpoint: ${expected_endpoint}"; then
-        echo "✅ Configuration confirmed."
+        echo "---> ✅ Configuration confirmed."
     else
-        echo "❌ Error: Attic configuration on '$TARGET_HOST' is incorrect." >&2
+        echo "---> ❌ Error: Attic configuration on '$TARGET_HOST' is incorrect." >&2
         echo "Expected endpoint: '${expected_endpoint}'" >&2
         echo "--- Received output: ---" >&2
         echo "$attic_info" >&2
@@ -111,7 +120,7 @@ check_attic_config() {
 
 confirm_push() {
     if [ "$FORCE_PUSH" = true ]; then
-        echo "Skipping confirmation due to --force flag."
+        echo "---> Skipping confirmation due to --force flag."
         return 0
     fi
     read -r -p "Are you sure you want to push the Nix store from '$TARGET_HOST'? (y/N) " response
@@ -120,20 +129,30 @@ confirm_push() {
     fi
 }
 
+# execute_push() - The final march to the Black Gate.
+# This function constructs and executes the attic push command, handling both local and remote cases.
 execute_push() {
-    # This command is complex due to the subshell. It must be escaped carefully for SSH.
-    local push_sub_command='$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)'
-    local push_command="time attic push --ignore-upstream-cache-filter ${CACHE_NAME} ${push_sub_command}"
+    # We must be careful with how we construct the command to be executed on the remote host.
+    # A simple string is not enough, as it will be mangled by the shell.
+    # Instead, we use a here-document to execute a small script on the remote host.
+    # This is the way.
     
-    echo "--- Starting Nix store push from '$TARGET_HOST'... ---"
+    echo "---> Starting Nix store push from '$TARGET_HOST'... ---"
 
     if [ "$TARGET_HOST" = "localhost" ]; then
-        # For local execution, we can use eval to correctly process the subshell.
-        eval "$push_command"
+        # For local execution, we can use a simpler command.
+        # We still use a subshell to get the list of store paths.
+        time attic push --ignore-upstream-cache-filter "${CACHE_NAME}" $(ls -d /nix/store/*/ | grep -v fake_nixpkgs)
     else
-        # For remote execution, we pass the entire command string to be executed by the remote shell.
-        # Using ssh -t allocates a pseudo-terminal to ensure we see the interactive output.
-        ssh -t -p "${TARGET_PORT}" "root@${TARGET_ADDRESS}" "${push_command}"
+        # For remote execution, we use SSH with a here-document.
+        # This is far more robust than trying to escape a complex command string.
+        ssh -t -p "${TARGET_PORT}" "root@${TARGET_ADDRESS}" << EOF
+            set -e
+            echo '---> Connected to $TARGET_HOST. Preparing to push...'
+            STORE_PATHS=\$(ls -d /nix/store/*/ | grep -v fake_nixpkgs)
+            echo "---> Found \\\$(echo "\$STORE_PATHS" | wc -l) paths to push."
+            time attic push --ignore-upstream-cache-filter "${CACHE_NAME}" \$STORE_PATHS
+EOF
     fi
 }
 

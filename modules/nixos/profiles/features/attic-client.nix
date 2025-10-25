@@ -6,6 +6,7 @@
   config,
   lib,
   inputs,
+  pkgs,
   ...
 }:
 
@@ -24,4 +25,6 @@ in
     substituters = lib.mkForce [ localCacheUrl officialCacheUrl ];
     trusted-public-keys = lib.mkForce [ (lib.strings.trim (builtins.readFile localCachePubKeyFile)) officialCachePubKey ];
   };
+
+  environment.systemPackages = [ pkgs.attic-client ];
 }
