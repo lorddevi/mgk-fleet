@@ -4,10 +4,10 @@
 
 # --- SCRIPT PATH CHECK ---
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")" # Go up two levels to reach project root
 
 # --- SOURCE UWU FUNCTIONS ---
-source "$SCRIPT_DIR/_uwu"
+# shellcheck source="bin/functions/_uwu"
+source "${SCRIPT_DIR}/_uwu"
 
 # Set the trap for exit status reporting
 trap '_uwu_exit' EXIT

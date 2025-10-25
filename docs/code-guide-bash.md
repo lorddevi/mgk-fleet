@@ -70,6 +70,17 @@ This document outlines the coding standards and best practices for writing Bash 
 ## 8. External Tooling and Utilities
 
 *   **`shellcheck`:** All Bash scripts must pass `shellcheck` without warnings or errors. Suppress warnings with appropriate comments only when a suggestion is irrelevant or intentionally overridden.
+*   **Sourcing Files with `shellcheck -x`:** When sourcing files, especially when the path is constructed using variables, `shellcheck -x` may fail to follow the sourced file, leading to SC1091 warnings or incomplete analysis. To ensure `shellcheck -x` can properly analyze sourced files, explicitly provide the path to the sourced file using a `shellcheck source` directive in a comment directly above the `source` command.
+
+    For example, in `bin/functions/_uwu_test`, to correctly analyze `bin/functions/_uwu`:
+
+    ```bash
+    # --- SOURCE UWU FUNCTIONS ---
+    # shellcheck source="bin/functions/_uwu"
+    source "${SCRIPT_DIR}/_uwu"
+    ```
+
+    This allows `shellcheck -x` to correctly resolve and analyze the content of the sourced file, ensuring comprehensive static analysis. Note that to fully utilize this, `shellcheck` should be run with the `-P` flag pointing to the project root (e.g., `shellcheck -x -P $PROJECT_ROOT <script>`).
 *   **`explore-config`:** When fetching settings from configured hosts, use `bin/explore-config` instead of parsing configuration files directly.
 *   **`list-hosts`:** Use the `bin/list-hosts` script to list available hosts, rather than embedding host listing logic in individual scripts' help output.
 *   **`fd` over `ls`/`find`:** Prefer `fd` for file system searches over `ls` or `find`.
