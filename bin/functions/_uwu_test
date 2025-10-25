@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+
+# This script provides comprehensive tests for the _uwu functions.
+
+# --- SCRIPT PATH CHECK ---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")" # Go up two levels to reach project root
+
+# --- SOURCE UWU FUNCTIONS ---
+source "$SCRIPT_DIR/_uwu"
+
+# Set the trap for exit status reporting
+trap '_uwu_exit' EXIT
+
+# --- TEST FUNCTIONS ---
+
+# Function to run a test block
+run_test_block() {
+  local test_name="$1"
+  _uwu_np 2 "--- Running Test Block: ${test_name} ---"
+}
+
+# Function to simulate a command that might fail
+some_command_that_might_fail() {
+  local should_fail="$1"
+  if [[ "$should_fail" == "true" ]]; then
+    _uwu 3 "Simulating a command failure..."
+    return 1
+  else
+    _uwu 3 "Simulating a command success..."
+    return 0
+  fi
+}
+
+# --- MAIN TEST LOGIC ---
+
+_uwu 2 "Starting comprehensive _uwu function tests..."
+
+# Test 1: Default verbosity (Info level 2)
+run_test_block "Default Verbosity (Info Level 2)"
+_uwu "This is a default message (should be Info level)."
+_uwu 1 "This is an error message (should be shown)."
+_uwu 2 "This is an informational message (should be shown)."
+_uwu 3 "This is a debug message (should NOT be shown)."
+
+# Test 2: Setting verbosity to Debug (level 3)
+run_test_block "Setting Verbosity to Debug (Level 3)"
+uwu_set_verbosity 3
+_uwu "This is a default message at debug verbosity (should be Info level)."
+_uwu 1 "This is an error message at debug verbosity (should be shown)."
+_uwu 2 "This is an informational message at debug verbosity (should be shown)."
+_uwu 3 "This is a debug message at debug verbosity (should be shown)."
+
+# Test 3: Setting verbosity to Error/Warning only (level 1)
+run_test_block "Setting Verbosity to Error/Warning Only (Level 1)"
+uwu_set_verbosity 1
+_uwu "This is a default message at error/warning verbosity (should NOT be shown)."
+_uwu 1 "This is an error message at error/warning verbosity (should be shown)."
+_uwu 2 "This is an informational message at error/warning verbosity (should NOT be shown)."
+_uwu 3 "This is a debug message at error/warning verbosity (should NOT be shown)."
+
+# Test 4: Silent mode (level 0)
+run_test_block "Silent Mode (Level 0)"
+uwu_set_verbosity 0
+_uwu "This is a default message in silent mode (should NOT be shown)."
+_uwu 1 "This is an error message in silent mode (should NOT be shown)."
+_uwu 2 "This is an informational message in silent mode (should NOT be shown)."
+_uwu 3 "This is a debug message in silent mode (should NOT be shown)."
+
+# Test 5: _uwu_exit trap with success
+run_test_block "_uwu_exit Trap (Success)"
+uwu_set_verbosity 2 # Reset verbosity for clear output
+some_command_that_might_fail "false"
+_uwu 2 "Simulated command finished. Next exit should be success."
+# The trap will catch the exit 0 from the subshell
+( exit 0 )
+
+# Test 6: _uwu_exit trap with failure
+run_test_block "_uwu_exit Trap (Failure)"
+uwu_set_verbosity 2 # Reset verbosity for clear output
+some_command_that_might_fail "true"
+_uwu 2 "Simulated command finished. Next exit should be failure."
+# The trap will catch the exit 1 from the subshell
+( exit 1 )
+
+_uwu 2 "All _uwu function tests completed."
+
+# Exit with 0 to indicate the test script itself ran successfully
+exit 0
