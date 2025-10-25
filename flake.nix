@@ -44,6 +44,11 @@
         jq
         git
         openssl
+	fd
+	ripgrep
+	alejandra
+	deadnix
+	statix
       ];
     };
   };
