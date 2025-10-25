@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+
+# This script lists the available hosts configured in the mgk-fleet project.
+# It excludes the 'common' directory as it is not a host configuration.
+
+# --- SCRIPT PATH CHECK ---
+# Ensure the script can be run from any location.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# --- SOURCE UWU FUNCTIONS ---
+# Source the uwu functions for standardized output and error reporting.
+source "$REPO_ROOT/bin/functions/_uwu"
+
+# Set the trap for exit status reporting
+trap '_uwu_exit' EXIT
+
+# --- VERBOSITY ---
+# Default verbosity is set in _uwu.sh, but can be overridden by command line arguments.
+# Parse command-line arguments for verbosity
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -v|--verbose)
+      if [[ -n "$2" && "$2" =~ ^[0-3]$ ]]; then
+        uwu_set_verbosity "$2"
+        shift 2
+      else
+        _uwu 1 "Error: --verbose requires a number between 0 and 3."
+        exit 1
+      fi
+      ;; 
+    -h|--help)
+      _uwu 2 "Usage: list-hosts [-v <level>] [-h|--help]"
+      _uwu 2 "Lists available hosts in the mgk-fleet project."
+      _uwu 2 "  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2."
+      _uwu 2 "  -h, --help             Display this help message."
+      exit 0
+      ;; 
+    *)
+      _uwu 1 "Unknown option: $1"
+      _uwu 2 "For help, run: list-hosts --help"
+      exit 1
+      ;; 
+esac
+done
+
+# --- MAIN LOGIC ---
+_uwu 2 "Listing available hosts..."
+
+# Use fd to find directories under hosts/, excluding 'common'
+# The --max-depth 1 ensures we only list direct subdirectories of hosts/
+# The -d 1 is equivalent to --max-depth 1 for fd
+# The -t d filters for directories only
+# The -E common excludes the 'common' directory
+
+# Check if fd is installed
+if ! command -v fd &> /dev/null; then
+    _uwu 1 "Error: 'fd' command not found. Please install 'fd-find' (often just 'fd')."
+    exit 1
+fi
+
+_uwu 3 "Searching for host directories in $REPO_ROOT/hosts/ using fd..."
+
+# Find host directories and print them
+fd --max-depth 1 -t d -E common . "$REPO_ROOT/hosts/" \
+  | sed "s|^$REPO_ROOT/hosts/||"
+
+_uwu 2 "Host listing complete."

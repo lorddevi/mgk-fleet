@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+# If this script is executed directly, do nothing and exit.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    exit 0
+fi
+
+# This script contains the _uwu function for standardized output and uwu_set_verbosity
+# for controlling message verbosity, as well as the _uwu_exit function for trap handling.
+
+# --- Color and Style Definitions ---
+# Define colors using tput for better compatibility, or fall back to ANSI if tput is not available.
+# Check if tput is available
+if command -v tput &> /dev/null; then
+    # Foreground colors
+    RED=$(tput setaf 1)
+    GREEN=$(tput setaf 2)
+    YELLOW=$(tput setaf 3)
+    BLUE=$(tput setaf 4)
+    MAGENTA=$(tput setaf 5)
+    CYAN=$(tput setaf 6)
+    WHITE=$(tput setaf 7)
+    export RED GREEN YELLOW BLUE MAGENTA CYAN WHITE
+
+    # Bright foreground colors
+    BRIGHT_BLACK=$(tput setaf 8)
+    BRIGHT_RED=$(tput setaf 9)
+    BRIGHT_GREEN=$(tput setaf 10)
+    BRIGHT_YELLOW=$(tput setaf 11)
+    BRIGHT_BLUE=$(tput setaf 12)
+    BRIGHT_MAGENTA=$(tput setaf 13)
+    BRIGHT_CYAN=$(tput setaf 14)
+    BRIGHT_WHITE=$(tput setaf 15)
+    export BRIGHT_BLACK BRIGHT_RED BRIGHT_GREEN BRIGHT_YELLOW BRIGHT_BLUE BRIGHT_MAGENTA BRIGHT_CYAN BRIGHT_WHITE
+
+    # Reset
+    RESET=$(tput sgr0)
+else
+    # Fallback to ANSI escape codes if tput is not available
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[0;33m'
+    BLUE='\033[0;34m'
+    MAGENTA='\033[0;35m'
+    CYAN='\033[0;36m'
+    WHITE='\033[0;37m'
+    export RED GREEN YELLOW BLUE MAGENTA CYAN WHITE
+
+    BRIGHT_BLACK='\033[0;90m'
+    BRIGHT_RED='\033[0;91m'
+    BRIGHT_GREEN='\033[0;92m'
+    BRIGHT_YELLOW='\033[0;93m'
+    BRIGHT_BLUE='\033[0;94m'
+    BRIGHT_MAGENTA='\033[0;95m'
+    BRIGHT_CYAN='\033[0;96m'
+    BRIGHT_WHITE='\033[0;97m'
+    export BRIGHT_BLACK BRIGHT_RED BRIGHT_GREEN BRIGHT_YELLOW BRIGHT_BLUE BRIGHT_MAGENTA BRIGHT_CYAN BRIGHT_WHITE
+
+    RESET='\033[0m'
+fi
+
+# --- Functions ---
+
+# Function to initialize global variables
+_uwu_init() {
+  # Default verbosity level (0 = silent, 1 = errors/warnings, 2 = info, 3 = debug)
+  # Scripts should default to an informative verbosity (level 2)
+  _uwu_verbosity=2
+}
+
+# Function to set the global verbosity level
+# Arguments:
+#   $1 - The desired verbosity level (0-3)
+uwu_set_verbosity() {
+  _uwu_verbosity=$1
+}
+
+# Custom output function with color, emojis, and verbosity control
+# Arguments:
+#   $1 - Message level (1 = Error/Warning, 2 = Info, 3 = Debug)
+#   $2 - The message string
+_uwu() {
+  local _level=$1
+  shift # Remove the first argument (level)
+  local _message="${*}"
+  local _prefix_uwu="${BRIGHT_BLACK}[${BRIGHT_BLUE}U${BRIGHT_CYAN}w${BRIGHT_BLUE}U${BRIGHT_BLACK}]${YELLOW}:"
+  local _output=""
+
+  if (( _uwu_verbosity >= _level )); then
+    case $_level in
+      1) # Errors/Warnings
+        _output="${_prefix_uwu} ${RED}❌ ERROR/WARNING: ${_message}${RESET}"
+        echo -e "${_output}" >&2 # Output to stderr
+        ;;
+      2) # Info
+        _output="${_prefix_uwu} ${CYAN}ℹ️ INFO: ${_message}${RESET}"
+        echo -e "${_output}"
+        ;;
+      3) # Debug
+        _output="${_prefix_uwu} ${GREEN}🐛 DEBUG: ${_message}${RESET}"
+        echo -e "${_output}"
+        ;;
+      *)
+        _output="${_prefix_uwu} ${MAGENTA}❓ UNKNOWN LEVEL: ${_message}${RESET}"
+        echo -e "${_output}" >&2
+        ;;
+    esac
+  fi
+}
+
+# Function to report script exit status
+# This function is intended to be called by a trap in the main script.
+_uwu_exit() {
+    local _exit_code=$?
+    if [[ $_exit_code -eq 0 ]]; then
+        _uwu 2 "${GREEN}✅ Script completed successfully with exit code 0.${RESET}"
+    elif [[ $_exit_code -eq 1 ]]; then
+        _uwu 1 "${RED}❌ Script exited with a general error (exit code 1).${RESET}"
+    elif [[ $_exit_code -eq 2 ]]; then
+        _uwu 1 "${RED}❌ Script exited due to misuse of shell built-ins (exit code 2).${RESET}"
+    else
+        _uwu 1 "${RED}❌ Script exited with an unexpected code: ${_exit_code}.${RESET}"
+    fi
+}
+
+# Initialize uwu functions
+_uwu_init
