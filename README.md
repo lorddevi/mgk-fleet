@@ -30,6 +30,10 @@ All disk layouts are defined declaratively using `disko`. This allows for comple
 
 For the initial "Day 0" installation, `nixos-anywhere` is used. It is a one-time command run from a controller that connects to a target machine running the NixOS installer, wipes the disks, applies the `disko` layout, and installs the OS as defined in our flake. The `bin/day0-deploy` script provides a user-friendly wrapper for this tool.
 
+### Nushell
+
+This project is actively transitioning its primary administration and workflow scripts (in the `bin/` directory) from Bash to Nushell. Nushell is chosen for its robust structured data handling, modern syntax, and improved maintainability over traditional shell scripting. This allows for the creation of clearer, less brittle, and more powerful automation tools.
+
 ## Persistence Philosophy
 
 Given the project's use of an ephemeral root filesystem, managing state that needs to persist across reboots is critical. We follow a prioritized list of methods to achieve this:
@@ -163,7 +167,9 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 │   └── hosts.nix
 ├── README.md
 ├── bin/
-│   └── ...
+│   ├── functions/ # Reusable script modules and functions
+│   ├── tests/     # Tests for scripts in bin/ and bin/functions/
+│   └── ...        # Executable workflow scripts
 ├── secrets/
 │   └── age.key.asc
 ├── hosts/
@@ -190,6 +196,7 @@ This repository is designed around a modular, scalable, and DRY (Don't Repeat Yo
 │       └── ...
 └── overlays/
     └── default.nix
+└── tests/ # Unit/integration tests for deployed Nix configurations
 ```
 
 ### Configuration Philosophy
@@ -237,13 +244,16 @@ To ensure configurations are modular, reusable, and easy to understand, this pro
 ### Directory Purpose
 
 *   **`lib/`**: Contains Nix helper functions that provide automation and simplify the main `flake.nix` file. `lib/hosts.nix` dynamically generates all host configurations.
-*   **`bin/`**: Houses executable scripts for managing the fleet. See the "Usage" section for a detailed breakdown.
+*   **`bin/`**: Houses executable scripts for managing the fleet. These are operational tools for tasks like deployment, configuration testing, and secret generation.
+    *   **`bin/functions/`**: Contains reusable script modules and functions that support the executables in `bin/`. These are not intended to be run directly.
+    *   **`bin/tests/`**: Contains scripts designed to test the functionality and quality of the executable scripts in `bin/` and the modules in `bin/functions/`. These are development-time tests (e.g., linting, unit tests for scripts).
 *   **`hosts/`**: Contains the specific configuration for each machine in the fleet. Each host has its own directory (e.g., `nixos-01/`) and imports the base configuration from the special `common/` directory. Host-specific secrets, such as the `machine-id`, should be stored within a `secrets/` subdirectory (e.g., `hosts/nixos-01/secrets/machine-id`).
 *   **`secrets/`**: Holds encrypted secret files managed by `sops-nix`. This allows secrets to be version-controlled safely.
 *   **`overlays/`**: A directory for Nix Overlays, which are used to modify or add packages to the main `nixpkgs` package set. This is for advanced package customization.
 *   **`modules/`**: The library of all reusable, dynamic configuration logic.
     *   **`modules/nixos/`**: Contains modules that configure the operating system itself.
     *   **`modules/home-manager/`**: Contains modules for configuring user environments (dotfiles, user-specific packages, etc.).
+*   **`tests/`**: Contains unit and integration tests for the deployed Nix configurations and the resulting system state. These are typically run post-deployment or against a running system/VM to verify that the infrastructure is working as intended.
 
 ## Usage
 
