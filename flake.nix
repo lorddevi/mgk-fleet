@@ -49,6 +49,7 @@
 	alejandra
 	deadnix
 	statix
+	nushell
       ];
     };
   };

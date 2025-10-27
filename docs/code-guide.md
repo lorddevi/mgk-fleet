@@ -56,5 +56,6 @@ The `mgk-fleet` project follows a specific hierarchical structure to organize it
 
 For detailed guidelines pertaining to specific programming languages used in this project, please refer to the following documents:
 
-*   **Bash Scripting:** Refer to the [Bash Code Guide](code-guide-bash.md) for specific conventions and best practices for writing Bash scripts.
+*   **Nushell Language:** The `mgk-fleet` project is actively transitioning its administration and workflow scripts (`bin/` directory) to Nushell. Refer to the [Nushell Code Guide](code-guide-nushell.md) for specific conventions and best practices for writing Nushell scripts.
+*   **Bash Scripting:** While new administration and workflow scripts should favor Nushell, Bash remains in use for specialized, low-level system scripts (e.g., those embedded in initrd images, or systemd one-shot scripts) where its ubiquity and POSIX compliance are crucial. Refer to the [Bash Code Guide](code-guide-bash.md) for specific conventions and best practices for writing Bash scripts in these contexts.
 *   **Nix Language:** Refer to the [Nix Code Guide](code-guide-nix.md) for specific conventions and best practices for writing Nix configurations.
