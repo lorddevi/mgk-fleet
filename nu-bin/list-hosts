@@ -1,0 +1,55 @@
+#!/usr/bin/env nu
+
+# This script lists the available hosts configured in the mgk-fleet project.
+# It is a Nushell-native replacement for the original bash script.
+
+# --- IMPORTS ---
+# Import our standardized output module.
+use functions/_uwu.nu uwu
+
+# --- SCRIPT METADATA & HELP ---
+const HELP_MSG = """
+Usage: list-hosts [-v|--verbose <level>] [-s|--silent] [-h|--help]
+
+Lists available hosts in the mgk-fleet project.
+
+Flags:
+  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2.
+  -s, --silent           Suppress all output (equivalent to -v 0).
+  -h, --help             Display this help message.
+"""
+
+# --- MAIN LOGIC ---
+
+# The main entry point for the script.
+export def main [
+    --verbose (-v): int,  # Set verbosity level (0-3)
+    --silent (-s), # Suppress all output
+    --help (-h)    # Display the help message
+] {
+    # Handle help flag first
+    if $help {
+        print $HELP_MSG
+        return
+    }
+
+    # Determine and set verbosity
+    let verbosity = if $silent { 0 } else if not ($verbose | is-empty) { $verbose } else { 2 }
+    uwu set_verbosity $verbosity
+
+    # --- Core Script Logic ---
+    uwu out 2 "Listing available hosts..."
+
+    # Use Nushell's `ls` and `where` to find host directories, excluding 'common'.
+    # This is more robust than relying on external commands like `fd`.
+    uwu out 3 "Searching for host directories in ./hosts/..."
+    let hosts = (ls hosts | where { |it| $it.type == "dir" and ($it.name | path basename) != "common" } | get name | path basename | sort)
+
+    if ($hosts | is-empty) {
+        uwu out 1 "Warning: No host configurations found."
+    } else {
+        uwu out-np ($hosts | str join "\n")
+    }
+
+    uwu out 2 "Host listing complete."
+}

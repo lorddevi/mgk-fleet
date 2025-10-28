@@ -1,0 +1,25 @@
+{
+    # The name for the VirtualBox VM
+    vm_name: "nix-cache"
+
+    # Path to the installation ISO. Note: Use backslashes for Windows paths.
+    iso_path: "C:\Users\LordDevi\Downloads\nixos-minimal-25.05.809873.9a094440e02a-x86_64-linux.iso"
+
+    # The exact name of the host network adapter to bridge to.
+    bridge_adapter_name: "Marvell AQtion 10Gbit Network Adapter"
+
+    # A 12-digit hex MAC address (no colons or hyphens)
+    mac_address: "B0BA309BEDD0"
+
+    # If true, the virtual disk will be a fixed size (pre-allocated).
+    # Defaults to false (dynamically allocated) if not present.
+    pre_allocate: true
+
+    # VM Specs
+    ram_mb: 8192
+    cpus: 4
+    vdi_size_mb: 61440 # 60 GB
+
+    # Path to the VirtualBox VMs folder
+    vm_folder: "C:\Users\LordDevi\VirtualBox VMs"
+}

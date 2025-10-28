@@ -1,0 +1,168 @@
+#!/usr/bin/env nu
+
+# This script manages the nixos-01 VirtualBox VM, replacing the original bash script.
+# It uses a dedicated NUON configuration file and provides clean subcommands.
+
+# --- IMPORTS ---
+use functions/_uwu.nu uwu
+
+# --- SCRIPT METADATA & HELP ---
+const HELP_MSG = """
+Usage: vbox-admin <hostname> <command> [-v|--verbose <level>] [-s|--silent] [-h|--help]
+
+Manages VirtualBox test VMs based on host-specific configuration.
+
+Arguments:
+  <hostname>  The name of the host to manage (e.g., 'nixos-01', 'nix-cache').
+  <command>   The action to perform: 'create' or 'destroy'.
+
+Flags:
+  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2.
+  -s, --silent           Suppress all output (equivalent to -v 0).
+  -h, --help             Display this help message.
+"""
+
+# --- HELPER FUNCTIONS ---
+
+# Destroys the VM defined in the config.
+def destroy_vm [config: record] {
+    let vm_name = $config.vm_name
+    uwu out 2 (["--- Checking for and destroying existing VM: '", $vm_name, "' ---"] | str join)
+
+    # Check if the VM exists. We hide output and check the exit code.
+    let vm_exists = (try { VBoxManage.exe showvminfo $vm_name | complete | get exit_code } catch { 1 }) == 0
+
+    if $vm_exists {
+        uwu out 3 "Found existing VM definition. Checking its state..."
+
+        # Get the machine state (e.g., "running", "powered") using the user's proven command.
+        let vm_state = (VBoxManage.exe showvminfo $vm_name | lines | where ($it starts-with "State:") | split column ":" | get column2 | str trim | split row " " | get 0)
+
+        # Only try to power off if it's actually running.
+        if $vm_state == "running" {
+            uwu out 3 "VM is running. Powering it off..."
+            VBoxManage.exe controlvm $vm_name poweroff
+
+            uwu out 3 "Waiting for VM to power off completely..."
+            let timeout_seconds = 30
+            mut counter = 0
+            loop {
+                # Use the user-provided command to check the sub-state (e.g., 'off')
+                let state_check = (VBoxManage.exe showvminfo $vm_name | lines | where ($it starts-with "State:") | split column ":" | get column2 | str trim | split row " " | get 1)
+                if $state_check == "off" {
+                    uwu out 3 "VM is confirmed powered off."
+                    break
+                }
+                if $counter >= $timeout_seconds {
+                    uwu out 1 "Warning: Timed out waiting for VM to power off. Proceeding anyway."
+                    break
+                }
+                sleep 1sec
+                $counter = $counter + 1
+            }
+
+            uwu out 3 "Waiting an additional 2 seconds for safety..."
+            sleep 2sec
+
+        } else {
+            uwu out 3 (["VM is not running (state: ", $vm_state, "). Skipping poweroff."] | str join)
+        }
+
+        uwu out 3 "Unregistering and deleting all files..."
+        VBoxManage.exe unregistervm $vm_name --delete
+        uwu out 2 (["VM '", $vm_name, "' destroyed."] | str join)
+    } else {
+        uwu out 2 (["No existing VM named '", $vm_name, "' found."] | str join)
+    }
+}
+
+# Creates and starts the VM defined in the config.
+def create_vm [config: record] {
+    let vm_name = $config.vm_name
+    let vdi_path = [($config.vm_folder), "\\", $vm_name, "\\", $vm_name, ".vdi"] | str join
+
+    uwu out 2 (["--- Creating new VM: '", $vm_name, "' ---"] | str join)
+
+    uwu out 3 "Creating VM definition..."
+    VBoxManage.exe createvm --name $vm_name --ostype "Linux_64" --register
+
+    uwu out 3 "Configuring VM settings..."
+    VBoxManage.exe modifyvm $vm_name --memory $config.ram_mb --cpus $config.cpus --firmware efi
+    VBoxManage.exe modifyvm $vm_name --graphicscontroller vmsvga --vram 16
+    VBoxManage.exe modifyvm $vm_name --nic1 bridged --bridge-adapter1 $config.bridge_adapter_name
+    VBoxManage.exe modifyvm $vm_name --mac-address1 $config.mac_address
+
+    uwu out 3 "Creating and attaching storage..."
+
+    # Build the createmedium command arguments dynamically
+    mut createmedium_args = ["createmedium", "disk", "--filename", $vdi_path, "--size", $config.vdi_size_mb, "--format", "VDI"]
+    if ("pre_allocate" in $config) and ($config.pre_allocate == true) {
+        $createmedium_args = $createmedium_args ++ ["--variant", "Fixed"]
+        uwu out 3 "Pre-allocation enabled. Disk will be fixed-size."
+    }
+
+    uwu out 3 (["Executing VBoxManage with args: "] | append $createmedium_args | str join " ")
+    VBoxManage.exe ...$createmedium_args
+    VBoxManage.exe storagectl $vm_name --name "SATA Controller" --add sata --controller IntelAhci
+    VBoxManage.exe storageattach $vm_name --storagectl "SATA Controller" --port 0 --device 0 --type hdd --medium $vdi_path
+    VBoxManage.exe storagectl $vm_name --name "IDE Controller" --add ide --controller PIIX4
+    VBoxManage.exe storageattach $vm_name --storagectl "IDE Controller" --port 0 --device 0 --type dvddrive --medium $config.iso_path
+
+    uwu out 3 "Setting boot order to boot from DVD..."
+    VBoxManage.exe modifyvm $vm_name --boot1 dvd --boot2 disk --boot3 none --boot4 none
+
+    uwu out 3 "Starting VM..."
+    VBoxManage.exe startvm $vm_name
+
+    uwu out 2 (["--- ✅ Success! VM '", $vm_name, "' is up and running, booted from the ISO. ---"] | str join)
+}
+
+
+# --- MAIN LOGIC ---
+
+# The main entry point for the script.
+export def main [
+    hostname: string,          # The host to manage (e.g., 'nixos-01')
+    command: string,           # The command to execute: "create" or "destroy"
+    --verbose (-v): int,       # Set verbosity level (0-3)
+    --silent (-s),             # Suppress all output
+    --help (-h)                # Display the help message
+] {
+    # Handle help flag first
+    if $help {
+        print $HELP_MSG
+        return
+    }
+
+    # Determine and set verbosity
+    let verbosity = if $silent { 0 } else if not ($verbose | is-empty) { $verbose } else { 2 }
+    uwu set_verbosity $verbosity
+
+    # Construct path to config file and check for existence
+    let config_path = ["hosts", $hostname, "vbox-config.nuon"] | path join
+    uwu out 3 (["Attempting to load configuration from '", $config_path, "'"] | str join)
+
+    if not ($config_path | path exists) {
+        uwu out 1 (["Error: Configuration file not found for host '", $hostname, "'. Expected at '", $config_path, "'"] | str join)
+        exit 1
+    }
+
+    # Load configuration
+    let config = open $config_path
+
+    # Route to the correct command
+    match $command {
+        "create" => {
+            destroy_vm $config
+            create_vm $config
+        }
+        "destroy" => {
+            destroy_vm $config
+        }
+        _ => {
+            uwu out 1 (["Error: Unknown command '", $command, "'"] | str join)
+            print $HELP_MSG
+            exit 1
+        }
+    }
+}
