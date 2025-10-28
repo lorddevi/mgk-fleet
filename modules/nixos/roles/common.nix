@@ -9,6 +9,6 @@
 {
   imports = [
     (import ../profiles/common { inherit inputs; })
-    #../profiles/features/attic-client.nix
+    ../profiles/features/attic-client.nix
   ];
 }
