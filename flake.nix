@@ -51,6 +51,10 @@
 	statix
 	nushell
       ];
+      shellHook = ''
+        echo "Entering development shell with nushell."
+        exec nu
+      '';
     };
   };
 }
