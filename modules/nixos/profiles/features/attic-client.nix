@@ -26,5 +26,7 @@ in
     trusted-public-keys = lib.mkForce [ (lib.strings.trim (builtins.readFile localCachePubKeyFile)) officialCachePubKey ];
   };
 
-  environment.systemPackages = [ pkgs.attic-client ];
+  environment.systemPackages = with pkgs; [
+    attic-client
+  ];
 }

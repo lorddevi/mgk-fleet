@@ -71,7 +71,7 @@ create_vm() {
     VBoxManage.exe modifyvm "$VM_NAME" --mac-address1 "$MAC_ADDRESS"
 
     echo "Creating and attaching storage..."
-    VBoxManage.exe createmedium disk --filename "$VDI_PATH" --size $VDI_SIZE_MB --format VDI
+    VBoxManage.exe createmedium disk --filename "$VDI_PATH" --size $VDI_SIZE_MB --format VDI --variant "Fixed"
     VBoxManage.exe storagectl "$VM_NAME" --name "SATA Controller" --add sata --controller IntelAhci
     VBoxManage.exe storageattach "$VM_NAME" --storagectl "SATA Controller" --port 0 --device 0 --type hdd --medium "$VDI_PATH"
     VBoxManage.exe storagectl "$VM_NAME" --name "IDE Controller" --add ide --controller PIIX4

@@ -1,0 +1,76 @@
+#!/usr/bin/env nu
+
+# test-build - Test build NixOS configurations for different hosts
+# Usage: ./nu-bin/test-build <hostname>
+
+use functions/_uwu.nu uwu
+
+# --- HELP MESSAGE ---
+
+# Lists the available host configurations for the help message.
+# This is a helper function and not meant to be called directly.
+def-private list_available_hosts [] {
+    ls hosts | where type == dir and ($it.name != "common") | get name | sort
+}
+
+const HELP_MSG = $""
+Usage: test-build <hostname> [-v|--verbose <level>] [-s|--silent] [-h|--help] 
+
+Test-builds the NixOS configuration for a given host.
+
+Arguments:
+  <hostname>  The name of the host to build (e.g., 'nixos-01', 'nix-cache').
+
+Available hosts:
+(list_available_hosts | each { |it| $"  - ($it)" } | str join "\n")
+
+Flags:
+  -v, --verbose <level>  Set verbosity level (0=silent, 1=error/warn, 2=info, 3=debug). Default is 2.
+  -s, --silent           Suppress all output (equivalent to -v 0).
+  -h, --help             Display this help message.
+""
+
+# --- MAIN LOGIC ---
+
+# The main entry point for the script.
+export def main [
+    hostname?: string,         # The host to build
+    --verbose (-v): int,       # Set verbosity level (0-3)
+    --silent (-s),             # Suppress all output
+    --help (-h)                # Display the help message
+] {
+    # Handle help flag or missing hostname first
+    if $help or ($hostname | is-empty) {
+        print $HELP_MSG
+        return
+    }
+
+    # Determine and set verbosity
+    let verbosity = if $silent { 0 } else if not ($verbose | is-empty) { $verbose } else { 2 }
+    uwu set_verbosity $verbosity
+
+    # Check if the host directory exists
+    let host_path = ["hosts", $hostname] | path join
+    if not ($host_path | path exists) {
+        uwu out 1 (["Error: No configuration found for host '", $hostname, "'."] | str join)
+        print $HELP_MSG
+        exit 1
+    }
+
+    # Construct the build command
+    let build_target = $'.#nixosConfigurations.($hostname).config.system.build.toplevel'
+    uwu out 2 (["Building configuration for '", $hostname, "'..." ] | str join)
+    uwu out 3 (["Running: nix build ", $build_target, " --show-trace"] | str join)
+
+    # Run the build and capture the result
+    let build_result = (try { nix build $build_target --show-trace | complete } catch { |err| $err })
+
+    if $build_result.exit_code == 0 {
+        uwu out 2 (["\n✅ Successfully built configuration for '", $hostname, "'"] | str join)
+        uwu out 2 "The built system configuration is available in the 'result' symlink."
+        uwu out 2 (["To activate this configuration on the target system, use 'nixos-rebuild switch --flake .#", $hostname, "'"] | str join)
+    } else {
+        uwu out 1 (["\n❌ Failed to build configuration for '", $hostname, "'"] | str join)
+        exit 1
+    }
+}
