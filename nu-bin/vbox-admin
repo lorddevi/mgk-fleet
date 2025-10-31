@@ -138,8 +138,11 @@ export def main [
     let verbosity = if $silent { 0 } else if not ($verbose | is-empty) { $verbose } else { 2 }
     uwu set_verbosity $verbosity
 
-    # Construct path to config file and check for existence
-    let config_path = ["hosts", $hostname, "vbox-config.nuon"] | path join
+    # Establish the repository root based on the script's location.
+    let REPO_ROOT = ($env.FILE_PWD | path dirname)
+
+    # Construct an absolute path to the config file and check for its existence.
+    let config_path = [$REPO_ROOT, "hosts", $hostname, "vbox-config.nuon"] | path join
     uwu out 3 (["Attempting to load configuration from '", $config_path, "'"] | str join)
 
     if not ($config_path | path exists) {

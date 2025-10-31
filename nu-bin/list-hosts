@@ -37,18 +37,21 @@ export def main [
     let verbosity = if $silent { 0 } else if not ($verbose | is-empty) { $verbose } else { 2 }
     uwu set_verbosity $verbosity
 
+    # Establish the repository root based on the script's location.
+    let REPO_ROOT = ($env.FILE_PWD | path dirname)
+
     # --- Core Script Logic ---
     uwu out 2 "Listing available hosts..."
 
-    # Use Nushell's `ls` and `where` to find host directories, excluding 'common'.
-    # This is more robust than relying on external commands like `fd`.
-    uwu out 3 "Searching for host directories in ./hosts/..."
-    let hosts = (ls hosts | where { |it| $it.type == "dir" and ($it.name | path basename) != "common" } | get name | path basename | sort)
+    # Use an absolute path to find host directories, excluding 'common'.
+    uwu out 3 (["Searching for host directories in ", $REPO_ROOT, "/hosts/..."] | str join)
+    let hosts_dir = ($REPO_ROOT | path join "hosts")
+    let hosts = (ls $hosts_dir | where { |it| $it.type == "dir" and ($it.name | path basename) != "common" } | get name | path basename | sort)
 
     if ($hosts | is-empty) {
         uwu out 1 "Warning: No host configurations found."
     } else {
-        uwu out-np ($hosts | str join "\n")
+        print ($hosts | str join "\n")
     }
 
     uwu out 2 "Host listing complete."
