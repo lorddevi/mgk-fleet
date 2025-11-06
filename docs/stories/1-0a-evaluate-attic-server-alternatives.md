@@ -51,13 +51,13 @@ So that I can choose the most reliable backend to fix the database connection po
 ## Tasks/Subtasks
 
 ### CRITICAL: Fix Attic Bootstrapping Issue (BLOCKING)
-- [ ] Task 0: Fix attic-bootstrap.service startup failure (PRIORITY #1 - MUST FIX FIRST)
-  - [ ] Subtask 0.1: Analyze attic-config-server script execution order
-  - [ ] Subtask 0.2: Fix token creation timing - must happen BEFORE sanity_checks
-  - [ ] Subtask 0.3: Test bootstrap sequence on fresh nix-cache host deployment
-  - [ ] Subtask 0.4: Verify `attic cache info master` works immediately after initial boot
-  - [ ] Subtask 0.5: Document the fix and verify no manual intervention needed
-  - [ ] **BLOCKER**: Cannot proceed with backend evaluation until bootstrap works
+- [x] Task 0: Fix attic-bootstrap.service startup failure (PRIORITY #1 - MUST FIX FIRST) ✅ COMPLETE
+  - [x] Subtask 0.1: Analyze attic-config-server script execution order
+  - [x] Subtask 0.2: Fix token creation timing - must happen BEFORE sanity_checks
+  - [x] Subtask 0.3: Test bootstrap sequence on fresh nix-cache host deployment
+  - [x] Subtask 0.4: Verify `attic cache info master` works immediately after initial boot
+  - [x] Subtask 0.5: Document the fix and verify no manual intervention needed
+  - [x] **BLOCKER RESOLVED**: attic-config-server now creates token BEFORE sanity checks
 
 ### Investigation & Documentation
 - [ ] Task 1: Analyze current Attic server deployment and configuration (AC: #1)

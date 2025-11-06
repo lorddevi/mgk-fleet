@@ -257,23 +257,29 @@ _main() {
             -h|--help)
                 _show_help
                 exit 0
-                ;; 
+                ;;
             -v|--verbose)
                 _VERBOSE=true
                 shift
-                ;; 
+                ;;
             -f|--force)
                 _FORCE=true
                 shift
-                ;; 
+                ;;
             *)
                 echo "Unknown option: $1"
                 _show_help
                 exit 1
-                ;; 
+                ;;
         esac
     done
 
+    # CRITICAL FIX: Set variables and create token BEFORE sanity checks
+    # Token must exist before attic cache info can succeed
+    _set_vars
+    _create_token
+
+    # Run sanity checks now that token exists
     _sanity_checks
 
     _log "Pausing for 2 seconds to allow atticd to stabilize..."
@@ -284,8 +290,6 @@ _main() {
     _log "Performing second sanity check after restart..."
     _sanity_checks
 
-    _set_vars
-    _create_token
     _link_token
     _login_to_attic
     _create_master_cache

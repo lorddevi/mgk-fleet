@@ -13,6 +13,9 @@
     # This machine IS a common server.
     ../../modules/nixos/roles/common.nix
 
+    # This machine IS a binary cache server.
+    ../../modules/nixos/roles/nix-cache.nix
+
     # Enable VirtualBox Guest Additions for this VM.
     ../../modules/nixos/profiles/features/virtualbox-guest.nix
 
