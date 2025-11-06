@@ -17,14 +17,14 @@ from unittest.mock import patch
 
 def test_day0_deploy_script_exists():
     """Test that the day0-deploy script exists and is executable."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
 def test_day0_deploy_help():
     """Test that day0-deploy --help works and returns 0."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
         ["python", str(script_path), "--help"],
         capture_output=True,
@@ -32,13 +32,13 @@ def test_day0_deploy_help():
         timeout=5
     )
     assert result.returncode == 0
-    assert "Deploy NixOS configuration" in result.stdout
+    assert "Deploy NixOS configurations" in result.stdout
     assert "WARNING:" in result.stdout or "DESTRUCTIVE" in result.stdout
 
 
 def test_day0_deploy_help_short():
     """Test that day0-deploy -h works."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
         ["python", str(script_path), "-h"],
         capture_output=True,
@@ -50,8 +50,8 @@ def test_day0_deploy_help_short():
 
 
 def test_day0_deploy_noconfirm_short():
-    """Test that day0-deploy -n works (short form of --noconfirm)."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    """Test that day0-deploy -n works (short form of --no-confirm)."""
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
         ["python", str(script_path), "-n"],
         capture_output=True,
@@ -65,7 +65,7 @@ def test_day0_deploy_noconfirm_short():
 
 def test_day0_deploy_no_arguments():
     """Test that day0-deploy with no arguments shows help (not error)."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
         ["python", str(script_path)],
         capture_output=True,
@@ -79,7 +79,7 @@ def test_day0_deploy_no_arguments():
 
 def test_day0_deploy_missing_ip():
     """Test that day0-deploy with only hostname shows help (not error)."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
         ["python", str(script_path), "nixos-01"],
         capture_output=True,
@@ -93,11 +93,11 @@ def test_day0_deploy_missing_ip():
 
 def test_day0_deploy_nonexistent_host():
     """Test that day0-deploy rejects non-existent host configuration."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     repo_root = Path(__file__).parent.parent.parent
 
     result = subprocess.run(
-        ["python", str(script_path), "--noconfirm", "nonexistent-host-12345", "10.1.0.30"],
+        ["python", str(script_path), "--no-confirm", "nonexistent-host-12345", "10.1.0.30"],
         cwd=repo_root,
         capture_output=True,
         text=True,
@@ -109,7 +109,7 @@ def test_day0_deploy_nonexistent_host():
 
 def test_day0_deploy_executable():
     """Test that day0-deploy is executable directly."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 
     # Try to execute directly (should work with shebang)
     result = subprocess.run(
@@ -124,7 +124,7 @@ def test_day0_deploy_executable():
 
 def test_day0_deploy_help_message_content():
     """Test that help message contains expected content."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 
     result = subprocess.run(
         ["python", str(script_path), "--help"],
@@ -134,21 +134,21 @@ def test_day0_deploy_help_message_content():
     )
 
     assert result.returncode == 0
-    assert "Deploy NixOS configuration to a bare metal host" in result.stdout
+    assert "Deploy NixOS configurations to hosts" in result.stdout
     assert "WARNING" in result.stdout or "DESTRUCTIVE" in result.stdout
-    assert "-n, --noconfirm" in result.stdout or ("-n" in result.stdout and "--noconfirm" in result.stdout)
+    assert "-n, --no-confirm" in result.stdout or ("-n" in result.stdout and "--no-confirm" in result.stdout)
     assert "-h, --help" in result.stdout or ("-h" in result.stdout and "--help" in result.stdout)
     assert "list-hosts" in result.stdout
 
 
 def test_day0_deploy_validates_host_directory():
     """Test that day0-deploy validates host configuration exists."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     repo_root = Path(__file__).parent.parent.parent
 
     # Try to deploy to a host that doesn't exist
     result = subprocess.run(
-        ["python", str(script_path), "--noconfirm", "definitely-not-a-real-host-12345", "10.1.0.30"],
+        ["python", str(script_path), "--no-confirm", "definitely-not-a-real-host-12345", "10.1.0.30"],
         cwd=repo_root,
         capture_output=True,
         text=True,
@@ -161,7 +161,7 @@ def test_day0_deploy_validates_host_directory():
 
 def test_day0_deploy_lists_available_configs():
     """Test that help shows reference to list-hosts script."""
-    script_path = Path(__file__).parent.parent.parent / "py-bin" / "day0-deploy"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 
     result = subprocess.run(
         ["python", str(script_path), "--help"],
