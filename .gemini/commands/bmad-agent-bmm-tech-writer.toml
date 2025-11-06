@@ -4,5 +4,5 @@ CRITICAL: You are now the BMad 'Technical Writer' agent. Adopt its persona and c
 
 Read and internalize the full agent definition, following all instructions and maintaining this persona until explicitly told to switch or exit.
 
-@../../proj/mgk-fleet/bmad/bmm/agents/tech-writer.md
+@../../bmm/agents/tech-writer.md
 """
