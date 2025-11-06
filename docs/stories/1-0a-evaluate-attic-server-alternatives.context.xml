@@ -36,10 +36,13 @@ Task 5: Complete comparative analysis and recommendation (AC: #5, #6)</tasks>
       <doc path="docs/sprint-status.yaml" title="Sprint Status Tracking" section="Epic 1" snippet="1-0a-evaluate-attic-server-alternatives: drafted" />
     </docs>
     <code>
+      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_main" lines="253-295" reason="Bootstrap script main function - BUG: calls _restart_atticd (282) then _sanity_checks (285) but token creation (288) happens AFTER" />
+      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_restart_atticd" lines="27-30" reason="Restarts atticd service" />
+      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_sanity_checks" lines="33-50" reason="Checks if attic cache info works - FAILS if token doesn't exist yet" />
+      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_create_token" lines="116-165" reason="Creates admin token - happens too late, after sanity_checks" />
       <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="attic-server" lines="69-84" reason="Current Attic server configuration using SQLite database and local storage backend" />
       <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="atticd.settings.database" lines="74-77" reason="Database configuration showing SQLite backend with /var/lib/atticd/atticd.db path" />
       <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="atticd.settings.storage" lines="80-83" reason="Storage configuration showing local backend at /var/lib/atticd" />
-      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_sanity_checks" lines="33-50" reason="Bootstrap script performing atticd health checks and readiness verification" />
       <code path="bin/attic-push" kind="Python script" symbol="check_attic_config" lines="197-244" reason="Attic cache configuration verification for push operations" />
       <code path="bin/attic-gen-jwt" kind="Python script" symbol="generate_jwt_secret" lines="110-140" reason="JWT secret generation for Attic server authentication" />
       <code path="bin/tests/test_attic_push.py" kind="Test suite" symbol="test_attic_push_script_exists" lines="17-22" reason="Test pattern for Attic script validation" />
@@ -56,6 +59,9 @@ Task 5: Complete comparative analysis and recommendation (AC: #5, #6)</tasks>
   </artifacts>
 
   <constraints>
+    <constraint>**CRITICAL**: attic-bootstrap.service fails on initial boot - requires manual intervention</constraint>
+    <constraint>**CRITICAL**: `attic cache info master` returns "Internal error" after first boot</constraint>
+    <constraint>**CRITICAL**: attic-config-server script creates token AFTER sanity_checks but sanity_checks needs token</constraint>
     <constraint>Database connection pool timeout errors occur during large cache operations (&gt;100GB)</constraint>
     <constraint>All deployments depend on binary cache - critical blocking issue for Epic 1 progress</constraint>
     <constraint>SQLite backend insufficient for production workloads with concurrent access</constraint>
@@ -63,7 +69,7 @@ Task 5: Complete comparative analysis and recommendation (AC: #5, #6)</tasks>
     <constraint>Storage backend currently uses local filesystem at /var/lib/atticd</constraint>
     <constraint>Service must listen on port 8080 for cache operations</constraint>
     <constraint>JWT authentication required for administrative operations</constraint>
-    <constraint>Bootstrap service (attic-bootstrap) performs idempotent server setup</constraint>
+    <constraint>Bootstrap service (attic-bootstrap) performs idempotent server setup (CURRENTLY BROKEN)</constraint>
   </constraints>
 
   <interfaces>
@@ -79,6 +85,9 @@ Task 5: Complete comparative analysis and recommendation (AC: #5, #6)</tasks>
     <standards>Comprehensive test suite using pytest framework with type hints and mypy strict compliance. Tests focus on script structure, argument validation, error handling, and integration points without requiring actual Attic operations.</standards>
     <locations>bin/tests/ - All infrastructure script tests located here with patterns: test_&lt;script_name&gt;.py</locations>
     <ideas>
+      <test idea="Bootstrapping fix validation" mapping="AC: #0">Test that attic-config-server can run successfully on fresh boot without manual intervention</test>
+      <test idea="Attic cache info master validation" mapping="AC: #0">Verify `attic cache info master` returns successfully immediately after first boot</test>
+      <test idea="No manual SSH required" mapping="AC: #0">Confirm automated bootstrap works without SSH login or service restarts</test>
       <test idea="Attic server configuration validation" mapping="AC: #1">Test that attic-server.nix correctly configures database and storage backends</test>
       <test idea="MinIO S3 backend configuration test" mapping="AC: #2">Validate MinIO service profile and Attic S3 configuration integration</test>
       <test idea="PostgreSQL backend configuration test" mapping="AC: #3">Test PostgreSQL service profile and database migration procedures</test>

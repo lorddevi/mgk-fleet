@@ -14,6 +14,12 @@ So that I can choose the most reliable backend to fix the database connection po
 
 ## Acceptance Criteria
 
+**PRIORITY #0 - CRITICAL BLOCKER:**
+0. [ ] attic-bootstrap.service successfully completes on initial boot without manual intervention
+0. [ ] `attic cache info master` returns successfully immediately after first boot
+0. [ ] No SSH login required - fully automated bootstrap process restored
+
+**PRIORITY #1 - EVALUATION:**
 1. [ ] Attic server failure modes documented with specific error patterns and root causes
 2. [ ] S3 backend with MinIO alternative evaluated for scalability, reliability, and implementation complexity
 3. [ ] PostgreSQL backend alternative evaluated for connection pooling, performance, and production readiness
@@ -29,12 +35,29 @@ So that I can choose the most reliable backend to fix the database connection po
 
 ## Notes
 
+**CRITICAL BOOTSTRAPPING ISSUE (MUST FIX FIRST):**
+- attic-bootstrap.service fails on initial boot - requires manual SSH + service restart
+- Error pattern: `attic cache info master` returns "Internal error" after first boot
+- Workaround: SSH to nix-cache host, restart atticd.service, run attic-bootstrap.service manually
+- Root cause: attic-config-server script creates token AFTER sanity_checks, but sanity_checks needs token
+- This is blocking all other work - no point evaluating backends if we can't bootstrap!
+
+**SECONDARY ISSUES:**
 - Current Attic server uses SQLite database which fails under load with "Connection pool timed out" errors
 - Large cache pushes (>100GB) consistently trigger 500 Internal Server Errors
 - All deployments depend on binary cache - this is a critical blocking issue for Epic 1 progress
 - Decision will determine implementation approach for story 1-0b (implement-binary-cache-solution)
 
 ## Tasks/Subtasks
+
+### CRITICAL: Fix Attic Bootstrapping Issue (BLOCKING)
+- [ ] Task 0: Fix attic-bootstrap.service startup failure (PRIORITY #1 - MUST FIX FIRST)
+  - [ ] Subtask 0.1: Analyze attic-config-server script execution order
+  - [ ] Subtask 0.2: Fix token creation timing - must happen BEFORE sanity_checks
+  - [ ] Subtask 0.3: Test bootstrap sequence on fresh nix-cache host deployment
+  - [ ] Subtask 0.4: Verify `attic cache info master` works immediately after initial boot
+  - [ ] Subtask 0.5: Document the fix and verify no manual intervention needed
+  - [ ] **BLOCKER**: Cannot proceed with backend evaluation until bootstrap works
 
 ### Investigation & Documentation
 - [ ] Task 1: Analyze current Attic server deployment and configuration (AC: #1)
@@ -79,21 +102,28 @@ So that I can choose the most reliable backend to fix the database connection po
 
 ### Current Attic Implementation
 
-**Error Pattern**: Database connection pool timeouts during large cache operations
+**CRITICAL BOOTSTRAPPING BUG**:
+- **FAILURE MODE**: attic-bootstrap.service fails on initial boot
+- **SYMPTOM**: `attic cache info master` returns "Internal error" immediately after first boot
+- **MANUAL WORKAROUND**: SSH → restart atticd.service → run attic-bootstrap.service
+- **ROOT CAUSE**: lib/scripts/attic-config-server line 282 restarts atticd, line 285 runs sanity_checks (needs token), but token creation at line 288 happens AFTER
+- **IMPACT**: Blocks ALL binary cache operations - can't even get to the database timeout issues!
+
+**SECONDARY ERROR**: Database connection pool timeouts during large cache operations
 - SQLite backend fails with "Failed to acquire connection from pool: Connection pool timed out"
 - Occurs consistently during pushes >100GB
 - Results in 500 Internal Server Error from atticd
 
 **Current Components**:
 - Attic server deployed on nix-cache host via modules/nixos/profiles/services/attic-server.nix
-- Bootstrap service: attic-config-server script for idempotent setup
+- Bootstrap service: attic-config-server script for idempotent setup (BROKEN - execution order bug)
 - Client configuration: modules/nixos/profiles/features/attic-client.nix
 - Admin tools: bin/attic-push, bin/attic-fetch-client-keys
 
 **Files to Reference**:
 - QUEST-BINARY-CACHE.md: Complete history and roadmap for binary cache system
 - modules/nixos/profiles/services/attic-server.nix: Current server configuration
-- lib/scripts/attic-config-server: Bootstrap and setup script
+- lib/scripts/attic-config-server: Bootstrap and setup script (BUG AT LINES 282, 285, 288)
 
 ### Learnings from Previous Story
 
