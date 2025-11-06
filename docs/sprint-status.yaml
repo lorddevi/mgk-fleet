@@ -1,10 +1,8 @@
-# Sprint Status for MGK Fleet (Arda) Level 4 Project
-# Generated: 2025-11-03T18:31:56.338Z
-# Project: MGK Fleet (Arda)
-# Project Level: 4
-# Target Scale: Enterprise-Level Infrastructure Platform
-# Tracking System: file-system
-# Story Location: {project-root}/docs/stories
+# generated: 2025-11-06
+# project: mgk-fleet
+# project_key: mgk-fleet
+# tracking_system: file-system
+# story_location: {project-root}/docs/stories
 
 # STATUS DEFINITIONS:
 # ==================
@@ -31,53 +29,67 @@
 # - SM typically drafts next story after previous one is 'done' to incorporate learnings
 # - Dev moves story to 'review', SM reviews, then Dev moves to 'done'
 
-generated: "2025-11-03T18:31:56.338Z"
-project: "MGK Fleet (Arda)"
-project_key: "mgk-fleet-arda-l4"
-project_level: "4"
-tracking_system: "file-system"
-story_location: "{project-root}/docs/stories"
+generated: 2025-11-06
+project: mgk-fleet
+project_key: mgk-fleet
+tracking_system: file-system
+story_location: {project-root}/docs/stories
 
 development_status:
-  # Epic 1: Foundation & Project Infrastructure
+  # Epic 1: Foundation Stabilization (RESTRUCTURED)
   epic-1: contexted
-  1-1-project-structure-repository-foundation: backlog
-  1-2-basic-cli-framework-with-arda-command-structure: backlog
-  1-3-installation-system-core-logic: backlog
-  1-4-age-based-secrets-management-setup: backlog
-  1-5-python-script-refactoring-foundation: in-progress
-  1-6-testing-infrastructure-validation-suite: backlog
+  1-0a-evaluate-attic-server-alternatives: ready-for-dev
+  1-0b-implement-binary-cache-solution: backlog
+  1-1a-rename-project-directory: backlog
+  1-1b-update-all-mgk-fleet-references-in-scripts: backlog
+  1-1c-update-documentation-and-config-files: backlog
+  1-1d-validate-rebranding-completion: backlog
+  1-2a-create-etc-arda-config-nix: backlog
+  1-2b-integrate-config-into-flake-nix: backlog
+  1-2c-define-binary-cache-configuration-variable: backlog
+  1-3a-design-host-variable-architecture: backlog
+  1-3b-implement-target-address-variable: backlog
+  1-3c-update-host-definitions-with-target-address: backlog
+  1-4a-design-zone-network-architecture: backlog
+  1-4b-implement-zone-configuration-system: backlog
+  1-4c-configure-binary-cache-per-zone: backlog
+  1-5a-fix-mdmon-service-dual-disk-root: backlog
+  1-5b-enable-kernel-core-dumps: backlog
+  1-5c-assess-error-handling-user-experience: backlog
+  1-5-python-script-refactoring-foundation: done
+  1-6-testing-infrastructure-validation: backlog
   1-7-basic-configuration-management: backlog
-  1-8-help-system-documentation: backlog
-  1-9-error-handling-user-experience: backlog
   1-10-basic-deployment-validation: backlog
   epic-1-retrospective: optional
 
-  # Epic 2: Core Infrastructure Services
+  # Epic 2: Core Infrastructure Services (UPDATED)
   epic-2: backlog
-  2-1-zfs-dataset-structure-impermanence-foundation: backlog
+  2-1-zfs-dataset-structure-impermanence: backlog
   2-2-network-services-dhcp-dns-ntp: backlog
   2-3-multi-user-management-system: backlog
+  2-3a-age-based-secrets-management: backlog
+  2-3b-basic-cli-framework-arda-command: backlog
+  2-3c-help-system-documentation: backlog
   2-4-home-manager-integration: backlog
   2-5-file-sharing-services-nfs-samba: backlog
   2-6-vpn-support-wireguard-openvpn: backlog
-  2-7-ipv4-ipv6-dual-stack-networking: backlog
+  2-7-ipv4-ipv6-dual-stack: backlog
   2-8-role-based-access-control: backlog
-  2-9-disaster-recovery-snapshot-management: backlog
+  2-9-disaster-recovery-snapshot: backlog
   2-10-configuration-drift-prevention: backlog
-  2-11-system-monitoring-health-checks: backlog
+  2-11-system-monitoring-health: backlog
   2-12-automated-backup-restore: backlog
   epic-2-retrospective: optional
 
   # Epic 3: Desktop Environment & Hardware Compatibility
   epic-3: backlog
-  3-1-xorg-display-server-configuration: backlog
-  3-2-awesomewm-window-manager-setup: backlog
+  3-1-xorg-display-server: backlog
+  3-2-awesomewm-window-manager: backlog
   3-3-nvidia-driver-integration: backlog
-  3-4-hex-display-functionality-validation: backlog
+  3-4-hex-display-functionality: backlog
   3-5-multi-monitor-configuration: backlog
   3-6-desktop-environment-integration: backlog
-  3-7-application-compatibility-testing: backlog
+  3-7-application-compatibility: backlog
   3-8-performance-optimization: backlog
   3-9-hardware-peripheral-support: backlog
   3-10-migration-validation-rollback: backlog
@@ -85,25 +97,25 @@ development_status:
 
   # Epic 4: Virtualization & Container Platform
   epic-4: backlog
-  4-1-kvm-qemu-virtualization-foundation: backlog
+  4-1-kvm-qemu-virtualization: backlog
   4-2-libvirt-management-interface: backlog
-  4-3-vm-network-bridging-configuration: backlog
+  4-3-vm-network-bridging: backlog
   4-4-vm-template-system: backlog
-  4-5-container-platform-with-podman: backlog
-  4-6-container-orchestration-integration: backlog
-  4-7-vm-container-hybrid-management: backlog
-  4-8-storage-management-for-virtualization: backlog
+  4-5-container-platform-podman: backlog
+  4-6-container-orchestration: backlog
+  4-7-vm-container-hybrid: backlog
+  4-8-storage-management-virtualization: backlog
   4-9-monitoring-resource-management: backlog
   4-10-security-isolation: backlog
   epic-4-retrospective: optional
 
-  # Epic 5: Binary Cache & Performance Optimization
+  # Epic 5: Binary Cache & Performance Optimization (UPDATED - depends on Epic 1 fix)
   epic-5: backlog
   5-1-binary-cache-system-implementation: backlog
   5-2-cache-management-optimization: backlog
   5-3-attic-server-integration-or-replacement: backlog
   5-4-distributed-cache-sharing: backlog
-  5-5-performance-monitoring-system: backlog
+  5-5-performance-monitoring: backlog
   5-6-system-optimization-tools: backlog
   5-7-cache-failure-recovery: backlog
   5-8-automated-maintenance-cleanup: backlog
@@ -115,7 +127,7 @@ development_status:
   epic-6: backlog
   6-1-marketing-automation-framework: backlog
   6-2-business-application-templates: backlog
-  6-3-container-orchestration-for-business-apps: backlog
+  6-3-container-orchestration-business: backlog
   6-4-website-generation-system: backlog
   6-5-content-management-integration: backlog
   6-6-business-process-automation: backlog
@@ -127,7 +139,7 @@ development_status:
 
   # Epic 7: Multi-tenant Architecture & Client Management
   epic-7: backlog
-  7-1-multi-tenant-architecture-design: backlog
+  7-1-multi-tenant-architecture: backlog
   7-2-client-isolation-security: backlog
   7-3-service-level-management: backlog
   7-4-billing-integration-system: backlog
@@ -135,55 +147,31 @@ development_status:
   7-6-resource-quotas-limits: backlog
   7-7-tenant-monitoring-analytics: backlog
   7-8-client-self-service-portal: backlog
-  7-9-disaster-recovery-per-tenant: backlog
+  7-9-disaster-recovery-tenant: backlog
   7-10-compliance-audit-framework: backlog
   epic-7-retrospective: optional
 
-    # Epic 8: Enterprise Features & Compliance
-    epic-8: backlog
-    8-1-single-sign-on-sso-implementation: backlog
-    8-2-comprehensive-audit-logging: backlog
-    8-3-compliance-tracking-system: backlog
-    8-4-advanced-monitoring-observability: backlog
-    8-5-security-policy-framework: backlog
-    8-6-data-protection-privacy: backlog
-    8-7-incident-response-management: backlog
-    8-8-business-continuity-planning: backlog
-    epic-8-retrospective: optional
-  
-    # Epic 9: Forge the Foundry
-    epic-9: backlog
-    9-1-forgejo-service-definition: backlog
-    9-2-forgejo-containerization: backlog
-    9-3-forgejo-vm-definition: backlog
-    9-4-forgejo-state-persistence: backlog
-    9-5-arda-repository-creation: backlog
-    epic-9-retrospective: optional
-  
-  # SPRINT PLANNING SUMMARY:
-  # ========================
-  # Total Epics: 9
-  # Total Stories: 85
-  # Stories per Epic:
-  #   - Epic 1: 10 stories
-  #   - Epic 2: 12 stories
-  #   - Epic 3: 10 stories
-  #   - Epic 4: 10 stories
-  #   - Epic 5: 10 stories
-  #   - Epic 6: 10 stories
-  #   - Epic 7: 10 stories
-  #   - Epic 8: 8 stories
-  #   - Epic 9: 5 stories
-  # Total Retrospectives: 9
-  
-  # IMPLEMENTATION SEQUENCE:
-  # ========================
-  # Epic 1 (Foundation) → Epic 2 (Infrastructure) → Epic 3 (Desktop) → Epic 4 (Virtualization) →
-  # Epic 5 (Performance) → Epic 6 (Business) → Epic 7 (Multi-tenant) → Epic 8 (Enterprise) →
-  # Epic 9 (Forge the Foundry)
-  
-  # READY FOR IMPLEMENTATION:
-  # =========================
-  # Status: All 9 epics are ready for processing
-  # Next Step: Begin with Epic 1 Foundation & Project Infrastructure
-  # Epic 1 contains all foundational elements needed to start development
+  # Epic 8: Enterprise Features & Compliance (UPDATED)
+  epic-8: backlog
+  8-1-single-sign-on-sso: backlog
+  8-2-comprehensive-audit-logging: backlog
+  8-3-compliance-tracking-system: backlog
+  8-4-advanced-monitoring-observability: backlog
+  8-5-security-policy-framework: backlog
+  8-6-data-protection-privacy: backlog
+  8-7-incident-response-management: backlog
+  8-8-business-continuity-planning: backlog
+  8-9-vendor-risk-management: backlog
+  8-10-security-training-awareness: backlog
+  8-11-project-structure-repository-foundation: backlog
+  8-12-installation-system-core: backlog
+  epic-8-retrospective: optional
+
+  # Epic 9: Forge the Foundry
+  epic-9: backlog
+  9-1-forgejo-service-definition: backlog
+  9-2-forgejo-containerization: backlog
+  9-3-forgejo-vm-definition: backlog
+  9-4-forgejo-state-persistence: backlog
+  9-5-arda-repository-creation: backlog
+  epic-9-retrospective: optional

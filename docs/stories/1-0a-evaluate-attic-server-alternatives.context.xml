@@ -1,0 +1,90 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>1</epicId>
+    <storyId>0a</storyId>
+    <title>evaluate-attic-server-alternatives</title>
+    <status>drafted</status>
+    <generatedAt>2025-11-06</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/1-0a-evaluate-attic-server-alternatives.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>infrastructure engineer managing the binary cache</asA>
+    <iWant>evaluate alternative solutions to the failing Attic server</iWant>
+    <soThat>I can choose the most reliable backend to fix the database connection pool timeout errors during large cache operations</soThat>
+    <tasks>Task 1: Analyze current Attic server deployment and configuration (AC: #1)
+Task 2: Evaluate MinIO S3 backend as storage backend (AC: #2)
+Task 3: Evaluate PostgreSQL database backend (AC: #3)
+Task 4: Evaluate chunking configuration fixes (AC: #4)
+Task 5: Complete comparative analysis and recommendation (AC: #5, #6)</tasks>
+  </story>
+
+  <acceptanceCriteria>1. Attic server failure modes documented with specific error patterns and root causes
+2. S3 backend with MinIO alternative evaluated for scalability, reliability, and implementation complexity
+3. PostgreSQL backend alternative evaluated for connection pooling, performance, and production readiness
+4. Attic chunking configuration fixes evaluated for immediate mitigation without major rearchitecture
+5. Comparative analysis completed with recommendation matrix covering pros/cons, implementation effort, and risk assessment
+6. Final recommendation selected with clear justification and implementation path for story 1-0b</acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="QUEST-BINARY-CACHE.md" title="Quest: Local Nix Binary Cache" section="The Next Frontier: Scaling and Hardening" snippet="While the MVP is functional, the atticd server currently logs errors during large pushes. These errors indicate that the default SQLite database is struggling to keep up with the load." />
+      <doc path="QUEST-BINARY-CACHE.md" title="Quest: Local Nix Binary Cache" section="Roadmap" snippet="Implement S3 Backend with MinIO, Implement PostgreSQL Backend, Investigate and Configure Chunking" />
+      <doc path="docs/sprint-change-proposal-2025-11-06T08:45:00.000Z.md" title="Sprint Change Proposal: Epic 1 Restructuring" section="Issue Summary" snippet="Binary cache server issues - Attic server has problems preventing productive work" />
+      <doc path="docs/bmm-product-brief-mgk-fleet-2025-11-03.md" title="BMAD Product Brief" section="Technical Risks" snippet="Attic Binary Cache: Current failures may require complete replacement" />
+      <doc path="docs/sprint-status.yaml" title="Sprint Status Tracking" section="Epic 1" snippet="1-0a-evaluate-attic-server-alternatives: drafted" />
+    </docs>
+    <code>
+      <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="attic-server" lines="69-84" reason="Current Attic server configuration using SQLite database and local storage backend" />
+      <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="atticd.settings.database" lines="74-77" reason="Database configuration showing SQLite backend with /var/lib/atticd/atticd.db path" />
+      <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="atticd.settings.storage" lines="80-83" reason="Storage configuration showing local backend at /var/lib/atticd" />
+      <code path="lib/scripts/attic-config-server" kind="Shell script" symbol="_sanity_checks" lines="33-50" reason="Bootstrap script performing atticd health checks and readiness verification" />
+      <code path="bin/attic-push" kind="Python script" symbol="check_attic_config" lines="197-244" reason="Attic cache configuration verification for push operations" />
+      <code path="bin/attic-gen-jwt" kind="Python script" symbol="generate_jwt_secret" lines="110-140" reason="JWT secret generation for Attic server authentication" />
+      <code path="bin/tests/test_attic_push.py" kind="Test suite" symbol="test_attic_push_script_exists" lines="17-22" reason="Test pattern for Attic script validation" />
+    </code>
+    <dependencies>
+      <dep ecosystem="nix" name="attic-server" version="nixos-unstable" />
+      <dep ecosystem="nix" name="attic-client" version="nixos-unstable" />
+      <dep ecosystem="python" name="click" version="8.x" />
+      <dep ecosystem="python" name="pytest" version="8.x" />
+      <dep ecosystem="python" name="mypy" version="1.x" />
+      <dep ecosystem="nix" name="postgresql" version="16.x" />
+      <dep ecosystem="systemd" name="atticd.service" version="builtin" />
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>Database connection pool timeout errors occur during large cache operations (&gt;100GB)</constraint>
+    <constraint>All deployments depend on binary cache - critical blocking issue for Epic 1 progress</constraint>
+    <constraint>SQLite backend insufficient for production workloads with concurrent access</constraint>
+    <constraint>Current Attic server uses default SQLite database at /var/lib/atticd/atticd.db</constraint>
+    <constraint>Storage backend currently uses local filesystem at /var/lib/atticd</constraint>
+    <constraint>Service must listen on port 8080 for cache operations</constraint>
+    <constraint>JWT authentication required for administrative operations</constraint>
+    <constraint>Bootstrap service (attic-bootstrap) performs idempotent server setup</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="atticd REST API" kind="HTTP API" signature="PUT /_api/v1/upload-path - Upload cache entries" path="attic-server.nix:72" />
+    <interface name="atticd REST API" kind="HTTP API" signature="GET /_api/v1/cache/{name}/info - Cache information" path="lib/scripts/attic-config-server:49" />
+    <interface name="attic CLI" kind="Command-line tool" signature="attic cache info &lt;name&gt; - Query cache status" path="bin/attic-push:101" />
+    <interface name="attic CLI" kind="Command-line tool" signature="attic push &lt;cache&gt; &lt;paths&gt; - Push Nix store paths" path="bin/attic-push:145" />
+    <interface name="systemd service" kind="Service" signature="atticd.service - Attic daemon" path="attic-server.nix:47" />
+    <interface name="systemd service" kind="Service" signature="attic-bootstrap.service - One-shot setup" path="attic-server.nix:27" />
+  </interfaces>
+
+  <tests>
+    <standards>Comprehensive test suite using pytest framework with type hints and mypy strict compliance. Tests focus on script structure, argument validation, error handling, and integration points without requiring actual Attic operations.</standards>
+    <locations>bin/tests/ - All infrastructure script tests located here with patterns: test_&lt;script_name&gt;.py</locations>
+    <ideas>
+      <test idea="Attic server configuration validation" mapping="AC: #1">Test that attic-server.nix correctly configures database and storage backends</test>
+      <test idea="MinIO S3 backend configuration test" mapping="AC: #2">Validate MinIO service profile and Attic S3 configuration integration</test>
+      <test idea="PostgreSQL backend configuration test" mapping="AC: #3">Test PostgreSQL service profile and database migration procedures</test>
+      <test idea="Chunking configuration validation" mapping="AC: #4">Verify chunking settings can be modified without breaking existing functionality</test>
+      <test idea="Decision matrix generation" mapping="AC: #5">Automated test ensuring all evaluation criteria are documented</test>
+      <test idea="Implementation plan validation" mapping="AC: #6">Test that selected solution has clear implementation steps for story 1-0b</test>
+    </ideas>
+  </tests>
+</story-context>
