@@ -57,7 +57,7 @@ in
 
     # Create the environment file for the atticd service in a clean namespace.
     environment.etc."attic/atticd.env" = {
-      text = "ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=${builtins.readFile config.mgk.services.attic.secretFile}";
+      text = "ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=${builtins.readFile config.mgk.services.attic.secretFile}";
       user = "atticd";
       group = "atticd";
       mode = "0400";

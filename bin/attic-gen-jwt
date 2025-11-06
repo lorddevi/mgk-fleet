@@ -74,18 +74,27 @@ def generate_jwt_secret(jwt_file: Path) -> None:
     """
     uwu.info(f"Generating JWT secret...")
 
-    # Generate 4096-bit RSA key and base64 encode it
+    # Generate 4096-bit RSA key in traditional format and base64 encode it
+    # The -traditional flag produces "BEGIN RSA PRIVATE KEY" format (not just "BEGIN PRIVATE KEY")
+    # Then we pipe through base64 -w0 to get a single-line base64 string
     try:
+        # Generate RSA key in traditional format and base64 encode it
+        cmd = "openssl genrsa -traditional 4096 2>/dev/null | base64 -w0"
         result = subprocess.run(
-            ["openssl", "genrsa", "-traditional", "4096"],
+            cmd,
+            shell=True,
             capture_output=True,
             check=True,
-            text=True
+            text=True,
+            executable="/bin/bash"
         )
 
-        # Write base64 encoded key to file
-        private_key = result.stdout
-        jwt_file.write_text(private_key)
+        # Write the base64-encoded key to file
+        # CRITICAL: Do NOT strip() - base64 padding (=) at the end is required!
+        # The old bash script: openssl genrsa -traditional 4096 | base64 -w0 > file
+        # This preserves the exact base64 output including padding
+        private_key_b64 = result.stdout
+        jwt_file.write_text(private_key_b64)
 
         uwu.info(f"Successfully generated and saved JWT secret to {jwt_file}")
 

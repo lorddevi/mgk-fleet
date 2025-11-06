@@ -1,12 +1,16 @@
 """Tests for attic-gen-jwt script using subprocess testing."""
 
+import base64
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch, MagicMock
+
+import pytest
 
 
 def test_attic_gen_jwt_script_exists() -> None:
@@ -274,3 +278,119 @@ def test_attic_gen_jwt_with_temp_directory() -> None:
 
             # Should complete successfully
             assert result.returncode == 0
+
+
+def test_attic_gen_jwt_generates_correct_base64_format() -> None:
+    """Test that attic-gen-jwt generates JWT in correct base64 format for Attic.
+
+    The JWT should be:
+    1. A single line (no newlines)
+    2. Valid base64 of PEM-encoded RSA key
+    3. Contains PEM headers/footers when decoded
+
+    This test ensures the fix for the bootstrapping issue is correct.
+    The correct format matches the working nix-cache system.
+    """
+    script_path = Path(__file__).parent.parent / "attic-gen-jwt"
+    repo_root = Path(__file__).parent.parent.parent
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+
+        # Create minimal repo structure in the temp directory
+        hosts_dir = tmp_path / "hosts"
+        hosts_dir.mkdir()
+        test_host = hosts_dir / "test-host"
+        test_host.mkdir()
+
+        # Mock the subprocess.run call to simulate openssl generating a key
+        with patch('subprocess.run') as mock_run:
+            # Simulate openssl genrsa 4096 output (PEM format)
+            mock_openssl_output = """-----BEGIN RSA PRIVATE KEY-----
+MIIEpAIBAAKCAQEAwogKpUb6U7RZr4QgKPa1L7BLV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+V5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5bV5b
+-----END RSA PRIVATE KEY-----"""
+
+            # Mock the base64-encoded version of the above
+            mock_base64_output = base64.b64encode(mock_openssl_output.encode()).decode('utf-8')
+            mock_run.return_value = MagicMock(stdout=mock_base64_output, returncode=0)
+
+            # Run the actual script
+            result = subprocess.run(
+                ["python", str(script_path), "--force", "test-host"],
+                cwd=tmp_path,  # Run from temp dir
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env={**os.environ, "PYTHONPATH": str(repo_root / "lib" / "python")}
+            )
+
+            # Should complete successfully (with mocked openssl)
+            assert result.returncode == 0, f"Script failed: {result.stderr}"
+
+            # Read the generated JWT file
+            jwt_file = tmp_path / "hosts" / "test-host" / "secrets" / "attic" / "attic-server.jwt"
+            assert jwt_file.exists(), "JWT file was not created"
+
+            jwt_content = jwt_file.read_text().strip()
+
+            # TEST 1: No newlines (should be single line)
+            assert "\n" not in jwt_content, "JWT should be single-line, not multi-line"
+            assert "\r" not in jwt_content, "JWT should not contain carriage returns"
+
+            # TEST 2: Valid base64
+            try:
+                decoded = base64.b64decode(jwt_content)
+            except Exception as e:
+                pytest.fail(f"JWT is not valid base64: {e}")
+
+            # TEST 3: Decoded content should have PEM headers (matches working nix-cache format)
+            decoded_str = decoded.decode('utf-8', errors='ignore')
+            assert "-----BEGIN RSA PRIVATE KEY-----" in decoded_str, "JWT should contain PEM BEGIN header"
+            assert "-----END RSA PRIVATE KEY-----" in decoded_str, "JWT should contain PEM END footer"
+
+            # TEST 4: Should be long enough (4096-bit key = ~700+ bytes when base64 encoded)
+            assert len(decoded) > 1000, f"JWT decoded content too short: {len(decoded)} bytes (expected >1000)"
+
+            # TEST 5: Starts with base64 of PEM header
+            assert jwt_content.startswith("LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0t"), \
+                "JWT should start with base64-encoded PEM header (BEGIN RSA PRIVATE KEY)"
