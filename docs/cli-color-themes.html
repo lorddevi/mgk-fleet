@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MGK Fleet (Arda) CLI Color Themes</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #64748b;
+            --success-color: #22c55e;
+            --warning-color: #f59e0b;
+            --error-color: #ef4444;
+            --info-color: #3b82f6;
+            --neutral-dark: #374151;
+            --neutral-medium: #6b7280;
+            --neutral-light: #d1d5db;
+            --background: #ffffff;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: #f8fafc;
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            font-size: 1.2rem;
+        }
+
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .theme-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .theme-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .theme-card.active {
+            border-color: var(--primary-color);
+        }
+
+        .theme-name {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .theme-personality {
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        .color-palette {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .color-swatch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .color-box {
+            width: 40px;
+            height: 30px;
+            border-radius: 4px;
+            border: 2px solid #e5e7eb;
+            position: relative;
+        }
+
+        .color-code {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .terminal-demo {
+            background: var(--neutral-dark);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            color: white;
+            position: relative;
+        }
+
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .terminal-button {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .terminal-button.red { background: #ff5f56; }
+        .terminal-button.yellow { background: #ffbd2e; }
+        .terminal-button.green { background: #27ca3f; }
+
+        .terminal-content {
+            font-family: inherit;
+            line-height: 1.4;
+        }
+
+        .command { color: var(--info-color); }
+        .success { color: var(--success-color); }
+        .warning { color: var(--warning-color); }
+        .error { color: var(--error-color); }
+        .status { color: var(--success-color); }
+        .info { color: var(--info-color); }
+        .input { color: #e5e7eb; }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .example-box {
+            background: var(--neutral-dark);
+            padding: 15px;
+            border-radius: 6px;
+            color: white;
+        }
+
+        .example-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: var(--info-color);
+        }
+
+        .theme-selector {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .theme-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .theme-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--primary-color);
+            background: white;
+            color: var(--primary-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .theme-btn:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .theme-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .color-usage {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f1f5f9;
+            border-radius: 6px;
+        }
+
+        .color-usage h4 {
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .usage-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .usage-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .interactive-demo {
+            margin-top: 30px;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .demo-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        .demo-terminal {
+            background: var(--neutral-dark);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            color: white;
+            font-family: inherit;
+            min-height: 200px;
+        }
+
+        .demo-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .demo-btn {
+            padding: 8px 16px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .demo-btn:hover {
+            background: #1d4ed8;
+        }
+
+        @media (max-width: 768px) {
+            .theme-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .color-palette {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖥️ MGK Fleet (Arda) CLI Color Themes</h1>
+        <p class="subtitle">Interactive Terminal Color Scheme Exploration for Infrastructure CLI Design</p>
+
+        <div class="theme-selector">
+            <div class="theme-buttons">
+                <button class="theme-btn active" data-theme="default">Professional Dark</button>
+                <button class="theme-btn" data-theme="light">Clean Light</button>
+                <button class="theme-btn" data-theme="matrix">Matrix Green</button>
+                <button class="theme-btn" data-theme="ocean">Ocean Blue</button>
+                <button class="theme-btn" data-theme="high-contrast">High Contrast</button>
+            </div>
+        </div>
+
+        <div class="theme-grid">
+            <!-- Professional Dark Theme -->
+            <div class="theme-card active" data-theme="default">
+                <h2 class="theme-name">Professional Dark</h2>
+                <p class="theme-personality">Enterprise-focused, reliable, professional</p>
+                
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #22c55e;"></div>
+                        <div class="color-code">Success<br>#22C55E</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #f59e0b;"></div>
+                        <div class="color-code">Warning<br>#F59E0B</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ef4444;"></div>
+                        <div class="color-code">Error<br>#EF4444</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #3b82f6;"></div>
+                        <div class="color-code">Info<br>#3B82F6</div>
+                    </div>
+                </div>
+
+                <div class="terminal-demo">
+                    <div class="terminal-header">
+                        <div class="terminal-button red"></div>
+                        <div class="terminal-button yellow"></div>
+                        <div class="terminal-button green"></div>
+                    </div>
+                    <div class="terminal-content">
+<span class="input">$ arda status</span>
+System Health:    <span class="status">✓ HEALTHY</span>
+Last Backup:      <span class="info">✓ 2 hours ago</span>
+Updates:          <span class="warning">⚠ Available</span>
+Disk Space:       <span class="error">✗ Critical</span>
+
+<span class="input">$ arda apply --dry-run</span>
+<span class="info">[INFO] Validating configuration...</span>
+<span class="success">[SUCCESS] Changes validated successfully</span>
+<span class="warning">[WARN] 3 packages will be updated</span>
+                    </div>
+                </div>
+
+                <div class="color-usage">
+                    <h4>Usage Guidelines:</h4>
+                    <div class="usage-item">
+                        <div class="usage-color" style="background-color: #22c55e;"></div>
+                        <span>Success states, healthy status, completed operations</span>
+                    </div>
+                    <div class="usage-item">
+                        <div class="usage-color" style="background-color: #3b82f6;"></div>
+                        <span>Information messages, status updates, navigation</span>
+                    </div>
+                    <div class="usage-item">
+                        <div class="usage-color" style="background-color: #f59e0b;"></div>
+                        <span>Warnings, deprecated features, recommendations</span>
+                    </div>
+                    <div class="usage-item">
+                        <div class="usage-color" style="background-color: #ef4444;"></div>
+                        <span>Errors, critical issues, failed operations</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clean Light Theme -->
+            <div class="theme-card" data-theme="light">
+                <h2 class="theme-name">Clean Light</h2>
+                <p class="theme-personality">Modern, accessible, beginner-friendly</p>
+                
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #16a34a;"></div>
+                        <div class="color-code">Success<br>#16A34A</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #d97706;"></div>
+                        <div class="color-code">Warning<br>#D97706</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #dc2626;"></div>
+                        <div class="color-code">Error<br>#DC2626</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #2563eb;"></div>
+                        <div class="color-code">Info<br>#2563EB</div>
+                    </div>
+                </div>
+
+                <div class="terminal-demo">
+                    <div class="terminal-header">
+                        <div class="terminal-button red"></div>
+                        <div class="terminal-button yellow"></div>
+                        <div class="terminal-button green"></div>
+                    </div>
+                    <div class="terminal-content" style="color: #1f2937; background: #f9fafb;">
+<span style="color: #111827;">$ arda status</span>
+System Health:    <span style="color: #16a34a;">✓ HEALTHY</span>
+Last Backup:      <span style="color: #2563eb;">✓ 2 hours ago</span>
+Updates:          <span style="color: #d97706;">⚠ Available</span>
+Disk Space:       <span style="color: #dc2626;">✗ Critical</span>
+
+<span style="color: #111827;">$ arda validate</span>
+<span style="color: #2563eb;">[INFO] Starting validation...</span>
+<span style="color: #16a34a;">[SUCCESS] All checks passed</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Matrix Green Theme -->
+            <div class="theme-card" data-theme="matrix">
+                <h2 class="theme-name">Matrix Green</h2>
+                <p class="theme-personality">Hacker aesthetic, terminal nostalgia, technical focus</p>
+                
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #00ff00;"></div>
+                        <div class="color-code">Success<br>#00FF00</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ffff00;"></div>
+                        <div class="color-code">Warning<br>#FFFF00</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ff0000;"></div>
+                        <div class="color-code">Error<br>#FF0000</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #00ffff;"></div>
+                        <div class="color-code">Info<br>#00FFFF</div>
+                    </div>
+                </div>
+
+                <div class="terminal-demo">
+                    <div class="terminal-header">
+                        <div class="terminal-button red"></div>
+                        <div class="terminal-button yellow"></div>
+                        <div class="terminal-button green"></div>
+                    </div>
+                    <div class="terminal-content">
+<span class="input">$ arda scan --network</span>
+<span class="success">[+] Network scan complete</span>
+<span class="info">[i] 127.0.0.1:22    OPEN</span>
+<span class="warning">[!] 192.168.1.1:80    WARNING</span>
+<span class="error">[!] Port 443 vulnerability detected</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ocean Blue Theme -->
+            <div class="theme-card" data-theme="ocean">
+                <h2 class="theme-name">Ocean Blue</h2>
+                <p class="theme-personality">Calm, focused, professional with depth</p>
+                
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #10b981;"></div>
+                        <div class="color-code">Success<br>#10B981</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #f59e0b;"></div>
+                        <div class="color-code">Warning<br>#F59E0B</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ef4444;"></div>
+                        <div class="color-code">Error<br>#EF4444</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #0ea5e9;"></div>
+                        <div class="color-code">Info<br>#0EA5E9</div>
+                    </div>
+                </div>
+
+                <div class="terminal-demo">
+                    <div class="terminal-header">
+                        <div class="terminal-button red"></div>
+                        <div class="terminal-button yellow"></div>
+                        <div class="terminal-button green"></div>
+                    </div>
+                    <div class="terminal-content">
+<span class="input">$ arda deploy --environment production</span>
+<span class="info">Connecting to production cluster...</span>
+<span class="info">Deploying infrastructure modules...</span>
+<span class="success">✓ Module deployment successful</span>
+<span class="success">✓ Health checks passed</span>
+<span class="info">Infrastructure ready for traffic</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- High Contrast Theme -->
+            <div class="theme-card" data-theme="high-contrast">
+                <h2 class="theme-name">High Contrast</h2>
+                <p class="theme-personality">Accessibility-first, maximum readability</p>
+                
+                <div class="color-palette">
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #00ff00; border: 3px solid #000;"></div>
+                        <div class="color-code">Success<br>#00FF00</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ffff00; border: 3px solid #000;"></div>
+                        <div class="color-code">Warning<br>#FFFF00</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #ff0000; border: 3px solid #000;"></div>
+                        <div class="color-code">Error<br>#FF0000</div>
+                    </div>
+                    <div class="color-swatch">
+                        <div class="color-box" style="background-color: #0000ff; border: 3px solid #000;"></div>
+                        <div class="color-code">Info<br>#0000FF</div>
+                    </div>
+                </div>
+
+                <div class="terminal-demo">
+                    <div class="terminal-header">
+                        <div class="terminal-button red"></div>
+                        <div class="terminal-button yellow"></div>
+                        <div class="terminal-button green"></div>
+                    </div>
+                    <div class="terminal-content" style="background: #000; color: #fff; font-weight: bold;">
+<span class="input">$ arda help</span>
+<span class="success">✓ SYSTEM OPERATIONAL</span>
+<span class="info">→ Available commands: 45</span>
+<span class="warning">! Update required</span>
+<span class="error">! CRITICAL: Backup overdue</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Demo Section -->
+        <div class="interactive-demo">
+            <h3 class="demo-title">🎮 Interactive Command Simulation</h3>
+            <p>Experience the Arda CLI with different color themes and interaction patterns:</p>
+            
+            <div class="demo-terminal" id="demoTerminal">
+                <div class="terminal-header">
+                    <div class="terminal-button red"></div>
+                    <div class="terminal-button yellow"></div>
+                    <div class="terminal-button green"></div>
+                </div>
+                <div id="terminalContent">
+<span class="input">$ arda --help</span>
+<span class="info">MGK Fleet (Arda) - Infrastructure CLI v1.0.0</span>
+<span class="input">$ arda status</span>
+<span class="input">$ arda configure network --interactive</span>
+<span class="input">$ arda validate --comprehensive</span>
+<span class="input">$ arda apply --dry-run</span>
+                </div>
+            </div>
+
+            <div class="demo-controls">
+                <button class="demo-btn" onclick="simulateCommand('status')">System Status</button>
+                <button class="demo-btn" onclick="simulateCommand('configure')">Configure Network</button>
+                <button class="demo-btn" onclick="simulateCommand('validate')">Validate System</button>
+                <button class="demo-btn" onclick="simulateCommand('apply')">Apply Changes</button>
+                <button class="demo-btn" onclick="resetTerminal()">Reset</button>
+            </div>
+        </div>
+
+        <!-- Usage Examples -->
+        <div style="margin-top: 40px;">
+            <h3 style="text-align: center; margin-bottom: 20px; color: var(--text-primary);">📋 Common Usage Patterns</h3>
+            <div class="examples-grid">
+                <div class="example-box">
+                    <div class="example-title">Success Message</div>
+                    <div class="success">[SUCCESS] Configuration applied<br>Deployment completed successfully</div>
+                </div>
+                <div class="example-box">
+                    <div class="example-title">Warning Alert</div>
+                    <div class="warning">[WARN] Old version detected<br>Consider updating to latest</div>
+                </div>
+                <div class="example-box">
+                    <div class="example-title">Error State</div>
+                    <div class="error">[ERROR] Connection failed<br>Check network connectivity</div>
+                </div>
+                <div class="example-box">
+                    <div class="example-title">Info Update</div>
+                    <div class="info">[INFO] System scan started<br>Processing 1,247 items...</div>
+                </div>
+                <div class="example-box">
+                    <div class="example-title">Progress Indicator</div>
+                    <div class="info">[■■■■■■■■■■□□] 80% Complete</div>
+                </div>
+                <div class="example-box">
+                    <div class="example-title">Status Dashboard</div>
+                    <div class="status">✓ HEALTHY │ ⚠ UPDATE │ ✗ DISK FULL</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme switching functionality
+        const themeButtons = document.querySelectorAll('.theme-btn');
+        const themeCards = document.querySelectorAll('.theme-card');
+
+        themeButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons and cards
+                themeButtons.forEach(btn => btn.classList.remove('active'));
+                themeCards.forEach(card => card.classList.remove('active'));
+
+                // Add active class to clicked button and corresponding card
+                button.classList.add('active');
+                const theme = button.getAttribute('data-theme');
+                const targetCard = document.querySelector(`[data-theme="${theme}"]`);
+                if (targetCard) {
+                    targetCard.classList.add('active');
+                }
+
+                // Apply theme to interactive demo
+                applyThemeToDemo(theme);
+            });
+        });
+
+        function applyThemeToDemo(theme) {
+            const demo = document.getElementById('demoTerminal');
+            const content = document.getElementById('terminalContent');
+            
+            switch(theme) {
+                case 'light':
+                    demo.style.background = '#f9fafb';
+                    content.style.color = '#1f2937';
+                    break;
+                case 'matrix':
+                    demo.style.background = '#000000';
+                    content.style.color = '#00ff00';
+                    break;
+                case 'ocean':
+                    demo.style.background = '#0f172a';
+                    content.style.color = '#e2e8f0';
+                    break;
+                case 'high-contrast':
+                    demo.style.background = '#000000';
+                    content.style.color = '#ffffff';
+                    content.style.fontWeight = 'bold';
+                    break;
+                default:
+                    demo.style.background = '#374151';
+                    content.style.color = '#ffffff';
+                    content.style.fontWeight = 'normal';
+            }
+        }
+
+        // Interactive command simulation
+        function simulateCommand(command) {
+            const terminalContent = document.getElementById('terminalContent');
+            let output = '';
+
+            switch(command) {
+                case 'status':
+                    output = `
+<span class="input">$ arda status</span>
+System Health:    <span class="status">✓ HEALTHY</span>
+Last Backup:      <span class="info">✓ 3 hours ago</span>
+Available Memory: <span class="status">✓ 16.2 GB</span>
+Disk Usage:       <span class="warning">⚠ 78% (warning)</span>
+Network Status:   <span class="status">✓ Connected</span>
+Active Services:  <span class="info">12 running</span>
+                    `;
+                    break;
+                case 'configure':
+                    output = `
+<span class="input">$ arda configure network --interactive</span>
+<span class="info">[INFO] Starting network configuration wizard</span>
+<span class="info">Select network type:</span>
+  1. Static IP
+  2. DHCP
+  3. VLAN
+<span class="info">[INFO] Configuring network interfaces...</span>
+<span class="success">[SUCCESS] Network configuration completed</span>
+                    `;
+                    break;
+                case 'validate':
+                    output = `
+<span class="input">$ arda validate --comprehensive</span>
+<span class="info">[INFO] Running comprehensive system validation...</span>
+<span class="info">[1/5] Checking network configuration... ✓</span>
+<span class="info">[2/5] Validating storage setup... ✓</span>
+<span class="info">[3/5] Testing service dependencies... ✓</span>
+<span class="warning">[4/5] Security scan found 2 recommendations</span>
+<span class="info">[5/5] Performance benchmarking... ✓</span>
+<span class="warning">[WARN] Found 2 non-critical issues</span>
+<span class="success">[SUCCESS] Validation completed with warnings</span>
+                    `;
+                    break;
+                case 'apply':
+                    output = `
+<span class="input">$ arda apply --dry-run</span>
+<span class="info">[INFO] Dry run mode - no changes will be made</span>
+<span class="info">[DRY-RUN] Would update 3 packages</span>
+<span class="info">[DRY-RUN] Would restart 2 services</span>
+<span class="info">[DRY-RUN] Would create 1 backup snapshot</span>
+<span class="success">[SUCCESS] Dry run completed - ready to apply</span>
+<span class="input">$ arda apply --confirm</span>
+<span class="info">[INFO] Applying changes to production...</span>
+<span class="info">[■■■■■■■■■■□□] 80% Applying configuration</span>
+<span class="success">[SUCCESS] Changes applied successfully</span>
+                    `;
+                    break;
+            }
+
+            terminalContent.innerHTML = output.trim();
+        }
+
+        function resetTerminal() {
+            const terminalContent = document.getElementById('terminalContent');
+            terminalContent.innerHTML = `
+<span class="input">$ arda --help</span>
+<span class="info">MGK Fleet (Arda) - Infrastructure CLI v1.0.0</span>
+<span class="info">Usage: arda [COMMAND] [OPTIONS]</span>
+<span class="info">Type 'arda --help' for full command list</span>
+<span class="input">$ </span>`;
+        }
+
+        // Initialize demo with default theme
+        document.addEventListener('DOMContentLoaded', () => {
+            resetTerminal();
+        });
+    </script>
+</body>
+</html>

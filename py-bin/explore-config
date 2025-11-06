@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Explore NixOS configurations for different hosts.
+
+Query the evaluated NixOS configuration for a specific host defined in the repository.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+from typing import Optional
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+import uwu
+import click
+
+
+def run_nix_eval(
+    hostname: str,
+    option_path: str,
+    show_warnings: bool,
+    as_json: bool
+) -> tuple[int, str, str]:
+    """Run nix eval command and return the result.
+
+    Args:
+        hostname: The hostname to query
+        option_path: The Nix option path to evaluate
+        show_warnings: Whether to show Nix evaluation warnings
+        as_json: Whether to output as JSON
+
+    Returns:
+        Tuple of (exit_code, stdout, stderr)
+
+    Raises:
+        subprocess.CalledProcessError: If nix eval fails
+    """
+    nix_expr = f".#nixosConfigurations.{hostname}.config.{option_path}"
+
+    uwu.debug(f"Running: nix eval --json {nix_expr}")
+
+    # Run nix eval
+    if show_warnings:
+        result = subprocess.run(
+            ["nix", "eval", "--json", nix_expr, "--show-trace"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.returncode, result.stdout, result.stderr
+    else:
+        # Suppress warnings in stderr
+        result = subprocess.run(
+            ["nix", "eval", "--json", nix_expr, "--show-trace"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+
+        # Filter out warnings from stderr
+        stderr_lines = result.stderr.split("\n")
+        filtered_stderr = "\n".join(line for line in stderr_lines if not line.startswith("warning:"))
+
+        return result.returncode, result.stdout, filtered_stderr
+
+
+def run_nix_eval_simple(
+    hostname: str,
+    option_path: str,
+    show_warnings: bool
+) -> tuple[int, str, str]:
+    """Run nix eval with builtins.toJSON for simple values.
+
+    Args:
+        hostname: The hostname to query
+        option_path: The Nix option path to evaluate
+        show_warnings: Whether to show Nix evaluation warnings
+
+    Returns:
+        Tuple of (exit_code, stdout, stderr)
+    """
+    nix_expr = f".#nixosConfigurations.{hostname}.config.{option_path}"
+
+    uwu.debug(f"Running: nix eval {nix_expr} --apply builtins.toJSON")
+
+    if show_warnings:
+        result = subprocess.run(
+            ["nix", "eval", nix_expr, "--apply", "builtins.toJSON", "--show-trace"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.returncode, result.stdout, result.stderr
+    else:
+        result = subprocess.run(
+            ["nix", "eval", nix_expr, "--apply", "builtins.toJSON", "--show-trace"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+
+        # Filter out warnings from stderr
+        stderr_lines = result.stderr.split("\n")
+        filtered_stderr = "\n".join(line for line in stderr_lines if not line.startswith("warning:"))
+
+        return result.returncode, result.stdout, filtered_stderr
+
+
+def format_human_readable(json_output: str, raw_mode: bool) -> str:
+    """Format JSON output for human reading.
+
+    Args:
+        json_output: JSON string to format
+        raw_mode: If True, output raw JSON without formatting
+
+    Returns:
+        Formatted output string
+    """
+    if raw_mode:
+        return json_output
+
+    # Try to use jq for formatting if available
+    try:
+        result = subprocess.run(
+            ["jq", "."],
+            input=json_output,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.stdout
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        # If jq is not available, just return the raw JSON
+        uwu.debug("jq not found, outputting raw JSON")
+        return json_output
+
+
+def show_configuration_summary(hostname: str, show_warnings: bool) -> None:
+    """Show a summary of the host configuration.
+
+    Args:
+        hostname: The hostname to query
+        show_warnings: Whether to show Nix evaluation warnings
+    """
+    uwu.info(f"Showing configuration summary for '{hostname}'... (this may take a moment)")
+    uwu.info("Note: This is a high-level summary. To explore specific options, provide an 'option_path'.")
+    uwu.info("Tip: Use --show-warnings to see all evaluation warnings.")
+
+    # Settings to display in summary
+    settings = [
+        "networking.hostName",
+        "system.stateVersion",
+        "boot.loader.systemd-boot.enable",
+        "services.openssh.ports"
+    ]
+
+    print("\n--- Configuration Summary ---")
+
+    for setting in settings:
+        print(f"\n{setting}:")
+
+        try:
+            exit_code, stdout, stderr = run_nix_eval_simple(hostname, setting, show_warnings)
+
+            if exit_code == 0:
+                # Indent the output
+                indented = "\n".join(f"  {line}" for line in stdout.split("\n") if line)
+                print(indented)
+            else:
+                print("  (not set or not accessible)")
+                if stderr:
+                    uwu.debug(f"Error evaluating {setting}: {stderr}")
+
+        except subprocess.CalledProcessError as e:
+            print(f"  (not set or not accessible)")
+            uwu.debug(f"Failed to evaluate {setting}: {e}")
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.argument("option_path", required=False)
+@click.option(
+    "-r",
+    "--raw",
+    is_flag=True,
+    help="Output raw JSON for machine consumption"
+)
+@click.option(
+    "--show-warnings",
+    is_flag=True,
+    help="Display Nix evaluation warnings"
+)
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity (can be used multiple times)"
+)
+def main(
+    hostname: Optional[str],
+    option_path: Optional[str],
+    raw: bool,
+    show_warnings: bool,
+    verbose: int
+) -> None:
+    """Explore NixOS configurations for different hosts.
+
+    Query the evaluated NixOS configuration for a specific host defined in the repository.
+
+    Arguments:
+        HOSTNAME      The hostname to query (required)
+        OPTION_PATH   Optional Nix option path (e.g., 'networking.hostName')
+
+    If OPTION_PATH is not provided, shows a configuration summary for the host.
+
+    \b
+    Examples:
+        explore-config nixos-01
+        explore-config nixos-01 networking.hostName
+        explore-config --raw nixos-01 services.openssh.ports
+        explore-config --show-warnings nixos-01 networking.hostName
+    """
+    if hostname is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    # Set verbosity level
+    if verbose > 0:
+        uwu.set_verbose_level_3()
+
+    # Validate that we're in the repo root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    try:
+        repo_root.resolve().is_dir()
+        import os
+        os.chdir(repo_root)
+    except Exception as e:
+        uwu.error(f"Could not change to repository root: {e}")
+        sys.exit(1)
+
+    # Check if the host directory exists
+    host_dir = repo_root / "hosts" / hostname
+
+    if not host_dir.exists():
+        uwu.error(f"No configuration found for host '{hostname}'")
+        sys.exit(1)
+
+    # If no option path provided, show summary
+    if option_path is None:
+        if raw:
+            uwu.error("Error: The --raw flag requires a specific 'option_path' to be provided.")
+            sys.exit(1)
+
+        uwu.set_verbose_level_3() if show_warnings else uwu.set_verbosity(2)
+        show_configuration_summary(hostname, show_warnings)
+        return
+
+    # Evaluate the specific option
+    try:
+        uwu.debug(f"Evaluating {option_path} for {hostname}")
+
+        if show_warnings:
+            uwu.set_verbose_level_3()
+
+        exit_code, stdout, stderr = run_nix_eval(hostname, option_path, show_warnings, raw)
+
+        if exit_code != 0:
+            uwu.error(f"Nix evaluation failed for option '{option_path}'")
+            if stderr:
+                print(stderr, file=sys.stderr)
+            sys.exit(1)
+
+        # Format and output the result
+        formatted_output = format_human_readable(stdout, raw)
+
+        if raw:
+            # Raw mode: output to stdout
+            click.echo(formatted_output)
+        else:
+            # Human-readable mode: use click.echo with info styling
+            click.echo(formatted_output.rstrip())
+
+    except subprocess.CalledProcessError as e:
+        uwu.error(f"Nix evaluation failed: {e}")
+        if hasattr(e, "stderr") and e.stderr:
+            print(e.stderr, file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

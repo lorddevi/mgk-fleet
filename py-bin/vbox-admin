@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Manage VirtualBox VMs based on host-specific configuration.
+
+This script manages VirtualBox test VMs using host-specific JSON configuration files.
+It provides clean subcommands for creating and destroying VMs.
+
+Usage:
+    vbox-admin <hostname> <command> [options]
+
+Arguments:
+    <hostname>  The name of the host to manage (e.g., 'nixos-01', 'nix-cache')
+    <command>   The action to perform: 'create' or 'destroy'
+
+Options:
+    -v, --verbose       Increase verbosity (can be used multiple times)
+    -s, --silent        Suppress all output except errors
+    -h, --help          Show this help message and exit
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Dict, Any
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+import uwu
+import click
+
+
+def load_vm_config(config_path: Path) -> Dict[str, Any]:
+    """Load VM configuration from JSON file.
+
+    Args:
+        config_path: Path to the JSON configuration file
+
+    Returns:
+        Dict containing VM configuration
+
+    Raises:
+        FileNotFoundError: If config file doesn't exist
+        json.JSONDecodeError: If config file is not valid JSON
+    """
+    uwu.debug(f"Loading configuration from '{config_path}'")
+
+    if not config_path.exists():
+        uwu.error(f"Configuration file not found: {config_path}")
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+
+    try:
+        with open(config_path, "r") as f:
+            config = json.load(f)
+        uwu.debug(f"Configuration loaded: {list(config.keys())}")
+        return config  # type: ignore[no-any-return]
+    except json.JSONDecodeError as e:
+        uwu.error(f"Invalid JSON in configuration file: {e}")
+        raise
+
+
+def check_vm_exists(vm_name: str) -> bool:
+    """Check if a VM exists in VirtualBox.
+
+    Args:
+        vm_name: Name of the VM to check
+
+    Returns:
+        True if VM exists, False otherwise
+    """
+    try:
+        result = subprocess.run(
+            ["VBoxManage.exe", "showvminfo", vm_name],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.returncode == 0
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return False
+
+
+def get_vm_state(vm_name: str) -> str:
+    """Get the current state of a VM.
+
+    Args:
+        vm_name: Name of the VM
+
+    Returns:
+        String representing VM state (e.g., "running", "poweroff", "off")
+    """
+    try:
+        result = subprocess.run(
+            ["VBoxManage.exe", "showvminfo", vm_name],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+
+        for line in result.stdout.split("\n"):
+            if line.startswith("State:"):
+                # Parse: "State:                running (since 2025-01-01T00:00:00)"
+                state_info = line.split(":", 1)[1].strip()
+                state = state_info.split()[0]  # Get first word
+                return state
+    except subprocess.CalledProcessError:
+        pass
+
+    return "unknown"
+
+
+def power_off_vm(vm_name: str) -> None:
+    """Power off a running VM.
+
+    Args:
+        vm_name: Name of the VM to power off
+
+    Raises:
+        subprocess.CalledProcessError: If VM fails to power off
+    """
+    uwu.debug("VM is running. Powering it off...")
+    subprocess.run(
+        ["VBoxManage.exe", "controlvm", vm_name, "poweroff"],
+        check=True
+    )
+
+
+def wait_for_vm_shutdown(vm_name: str, timeout_seconds: int = 30) -> bool:
+    """Wait for VM to shut down completely.
+
+    Args:
+        vm_name: Name of the VM
+        timeout_seconds: Maximum time to wait in seconds
+
+    Returns:
+        True if VM shut down successfully, False if timeout
+    """
+    uwu.debug(f"Waiting for VM to power off completely (timeout: {timeout_seconds}s)...")
+
+    counter = 0
+    while counter < timeout_seconds:
+        state = get_vm_state(vm_name)
+        if state in ["off", "poweroff"]:
+            uwu.debug("VM is confirmed powered off.")
+            return True
+
+        time.sleep(1)
+        counter += 1
+
+    uwu.error(f"Warning: Timed out waiting for VM to power off. Proceeding anyway.")
+    return False
+
+
+def destroy_vm(config: Dict[str, Any]) -> None:
+    """Destroy the VM defined in the configuration.
+
+    Args:
+        config: VM configuration dictionary
+    """
+    vm_name = config["vm_name"]
+    uwu.info(f"--- Checking for and destroying existing VM: '{vm_name}' ---")
+
+    if not check_vm_exists(vm_name):
+        uwu.info(f"No existing VM named '{vm_name}' found.")
+        return
+
+    uwu.debug("Found existing VM definition. Checking its state...")
+    vm_state = get_vm_state(vm_name)
+
+    if vm_state == "running":
+        power_off_vm(vm_name)
+        wait_for_vm_shutdown(vm_name)
+        uwu.debug("Waiting an additional 2 seconds for safety...")
+        time.sleep(2)
+    else:
+        uwu.debug(f"VM is not running (state: {vm_state}). Skipping poweroff.")
+
+    uwu.debug("Unregistering and deleting all files...")
+    subprocess.run(
+        ["VBoxManage.exe", "unregistervm", vm_name, "--delete"],
+        check=True
+    )
+
+    uwu.info(f"VM '{vm_name}' destroyed.")
+
+
+def build_createmedium_args(config: Dict[str, Any]) -> list[str]:
+    """Build arguments for VBoxManage createmedium command.
+
+    Args:
+        config: VM configuration dictionary
+
+    Returns:
+        List of command arguments
+    """
+    vm_name = config["vm_name"]
+    vm_folder = config["vm_folder"]
+    vdi_size_mb = config["vdi_size_mb"]
+
+    vdi_path = f"{vm_folder}\\{vm_name}\\{vm_name}.vdi"
+
+    args = ["createmedium", "disk", "--filename", vdi_path, "--size", str(vdi_size_mb), "--format", "VDI"]
+
+    if config.get("pre_allocate", False):
+        args.extend(["--variant", "Fixed"])
+        uwu.debug("Pre-allocation enabled. Disk will be fixed-size.")
+
+    return args
+
+
+def create_vm(config: Dict[str, Any]) -> None:
+    """Create and start the VM defined in the configuration.
+
+    Args:
+        config: VM configuration dictionary
+
+    Raises:
+        subprocess.CalledProcessError: If VM creation fails
+    """
+    vm_name = config["vm_name"]
+    uwu.info(f"--- Creating new VM: '{vm_name}' ---")
+
+    uwu.debug("Creating VM definition...")
+    subprocess.run(
+        ["VBoxManage.exe", "createvm", "--name", vm_name, "--ostype", "Linux_64", "--register"],
+        check=True
+    )
+
+    uwu.debug("Configuring VM settings...")
+    subprocess.run([
+        "VBoxManage.exe", "modifyvm", vm_name,
+        "--memory", str(config["ram_mb"]),
+        "--cpus", str(config["cpus"]),
+        "--firmware", "efi"
+    ], check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "modifyvm", vm_name,
+        "--graphicscontroller", "vmsvga",
+        "--vram", "16"
+    ], check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "modifyvm", vm_name,
+        "--nic1", "bridged",
+        "--bridge-adapter1", config["bridge_adapter_name"]
+    ], check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "modifyvm", vm_name,
+        "--mac-address1", config["mac_address"]
+    ], check=True)
+
+    uwu.debug("Creating and attaching storage...")
+    createmedium_args = build_createmedium_args(config)
+
+    uwu.debug(f"Executing VBoxManage with args: {' '.join(createmedium_args)}")
+    subprocess.run(["VBoxManage.exe"] + createmedium_args, check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "storagectl", vm_name,
+        "--name", "SATA Controller",
+        "--add", "sata",
+        "--controller", "IntelAhci"
+    ], check=True)
+
+    vdi_path = f"{config['vm_folder']}\\{vm_name}\\{vm_name}.vdi"
+    subprocess.run([
+        "VBoxManage.exe", "storageattach", vm_name,
+        "--storagectl", "SATA Controller",
+        "--port", "0",
+        "--device", "0",
+        "--type", "hdd",
+        "--medium", vdi_path
+    ], check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "storagectl", vm_name,
+        "--name", "IDE Controller",
+        "--add", "ide",
+        "--controller", "PIIX4"
+    ], check=True)
+
+    subprocess.run([
+        "VBoxManage.exe", "storageattach", vm_name,
+        "--storagectl", "IDE Controller",
+        "--port", "0",
+        "--device", "0",
+        "--type", "dvddrive",
+        "--medium", config["iso_path"]
+    ], check=True)
+
+    uwu.debug("Setting boot order to boot from DVD...")
+    subprocess.run([
+        "VBoxManage.exe", "modifyvm", vm_name,
+        "--boot1", "dvd",
+        "--boot2", "disk",
+        "--boot3", "none",
+        "--boot4", "none"
+    ], check=True)
+
+    uwu.debug("Starting VM...")
+    subprocess.run(["VBoxManage.exe", "startvm", vm_name], check=True)
+
+    uwu.info(f"--- ✅ Success! VM '{vm_name}' is up and running, booted from the ISO. ---")
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.argument("command", required=False)
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity (can be used multiple times)"
+)
+@click.option(
+    "-s",
+    "--silent",
+    is_flag=True,
+    help="Suppress all output except errors"
+)
+def main(
+    hostname: str | None,
+    command: str | None,
+    verbose: int,
+    silent: bool
+) -> None:
+    """Manage VirtualBox test VMs based on host-specific configuration.
+
+    Manages VirtualBox test VMs based on host-specific configuration files.
+
+    Arguments:
+        HOSTNAME  The name of the host to manage (e.g., 'nixos-01', 'nix-cache')
+        COMMAND   The action to perform: 'create' or 'destroy'
+
+    If HOSTNAME or COMMAND is not provided, this command will show help.
+
+    \b
+    Examples:
+        vbox-admin nixos-01 create
+        vbox-admin nixos-01 destroy
+        vbox-admin --verbose nixos-01 create
+    """
+    if hostname is None or command is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    if verbose > 0 and silent:
+        uwu.error("Cannot use both --verbose and --silent options")
+        sys.exit(1)
+
+    if silent:
+        uwu.set_silent()
+    elif verbose > 0:
+        uwu.set_verbose_level_3()
+
+    # Validate command
+    if command not in ["create", "destroy"]:
+        uwu.error(f"Unknown command '{command}'. Use 'create' or 'destroy'.")
+        click.echo(click.get_current_context().get_help())
+        sys.exit(1)
+
+    # Establish the repository root based on the script's location
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    # Construct path to config file
+    config_path = repo_root / "hosts" / hostname / "vbox-config.json"
+    uwu.debug(f"Attempting to load configuration from '{config_path}'")
+
+    try:
+        # Load configuration
+        config = load_vm_config(config_path)
+
+        # Route to the correct command
+        if command == "destroy":
+            destroy_vm(config)
+        elif command == "create":
+            destroy_vm(config)  # Destroy existing VM first
+            create_vm(config)
+
+    except (FileNotFoundError, json.JSONDecodeError, subprocess.CalledProcessError) as e:
+        uwu.error(f"Operation failed: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

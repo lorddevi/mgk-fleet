@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Fetch client keys from an Attic server.
+
+This script fetches the public key and admin token from a deployed Attic server.
+
+Usage:
+    attic-fetch-client-keys [OPTIONS] <hostname>
+
+Arguments:
+    <hostname>                  The name of the host to fetch keys from (e.g., nix-cache)
+
+Options:
+    -a, --address <ip>          Manually provide the IP address of the host
+    -f, --force                 Force overwrite of existing keys without prompting
+    -h, --help                  Show this help message and exit.
+
+Examples:
+    # Fetch keys from nix-cache host (auto-discovers IP)
+    attic-fetch-client-keys nix-cache
+
+    # Fetch keys with manually specified IP
+    attic-fetch-client-keys -a 192.168.1.100 nix-cache
+
+    # Force overwrite existing keys
+    attic-fetch-client-keys --force nix-cache
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from shutil import copyfile
+from typing import Optional
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+import click
+import uwu
+
+
+def discover_host_info(hostname: str, address: Optional[str]) -> tuple[str, str]:
+    """Discover host IP and SSH port using explore-config.
+
+    Args:
+        hostname: The hostname to discover info for
+        address: Manually specified address (optional)
+
+    Returns:
+        Tuple of (address, port)
+
+    Raises:
+        click.ClickException: If discovery fails
+    """
+    if not address:
+        uwu.info("Attempting to discover IP address via explore-config...")
+        script_dir = Path(__file__).parent.parent.parent
+        explore_script = script_dir / "bin" / "explore-config"
+
+        if not explore_script.exists():
+            uwu.error(f"explore-config script not found at {explore_script}")
+            raise click.ClickException("Cannot discover host information")
+
+        try:
+            result = subprocess.run(
+                ["python", str(explore_script), "--json", hostname, "mgk.networking.ipAddress"],
+                capture_output=True,
+                text=True,
+                check=True
+            )
+            address = result.stdout.strip()
+            if not address:
+                uwu.error(f"Could not automatically discover IP address for '{hostname}'")
+                raise click.ClickException("Aborted: empty address")
+        except subprocess.CalledProcessError as e:
+            uwu.error(f"Failed to discover IP address: {e}")
+            raise click.ClickException("Cannot discover host information")
+    else:
+        uwu.info(f"Using manually specified address: {address}")
+
+    # Get SSH port
+    uwu.info("Attempting to discover SSH port via explore-config...")
+    try:
+        result = subprocess.run(
+            ["python", str(explore_script), "--json", hostname, "services.openssh.ports"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        port = result.stdout.strip()
+        if not port or port == "null":
+            uwu.warn("Could not discover SSH port. Defaulting to 22.")
+            port = "22"
+    except subprocess.CalledProcessError as e:
+        uwu.warn(f"Failed to discover SSH port: {e}")
+        uwu.warn("Defaulting to port 22")
+        port = "22"
+
+    return address, port
+
+
+def fetch_public_key(hostname: str, address: str, port: str) -> str:
+    """Fetch the public key from the Attic server.
+
+    Args:
+        hostname: The hostname to fetch from
+        address: IP address to connect to
+        port: SSH port to use
+
+    Returns:
+        The public key string
+
+    Raises:
+        click.ClickException: If fetching fails
+    """
+    uwu.info(f"Fetching public key for 'master' cache from {hostname}...")
+
+    try:
+        result = subprocess.run(
+            ["ssh", f"{address}", "-p", port, "attic cache info master"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        output = result.stdout
+
+        # Extract public key from output
+        # Format: "Public Key: <key>"
+        for line in output.split("\n"):
+            if "Public Key:" in line:
+                parts = line.split("Public Key:")
+                if len(parts) >= 2:
+                    pub_key = parts[1].strip()
+                    if pub_key:
+                        uwu.info("✅ Successfully fetched public key")
+                        return pub_key
+
+        uwu.error("Could not find public key in output")
+        raise click.ClickException("Failed to extract public key")
+
+    except subprocess.CalledProcessError as e:
+        uwu.error(f"Failed to fetch public key: {e}")
+        raise click.ClickException("Failed to fetch public key")
+
+
+def fetch_admin_token(hostname: str, address: str, port: str, tmp_dir: Path) -> Path:
+    """Fetch the admin token via SCP.
+
+    Args:
+        hostname: The hostname to fetch from
+        address: IP address to connect to
+        port: SSH port to use
+        tmp_dir: Temporary directory to save token to
+
+    Returns:
+        Path to the fetched token file
+
+    Raises:
+        click.ClickException: If fetching fails
+    """
+    uwu.info("Fetching admin token...")
+
+    # Hardcoded values (as in original script)
+    user = "ld"
+    cache_name = "master"
+    remote_token_filename = f"{hostname}_{cache_name}_{user}.token"
+    remote_path = f"/etc/attic/{remote_token_filename}"
+
+    try:
+        result = subprocess.run(
+            ["scp", "-P", port, f"{address}:{remote_path}", str(tmp_dir)],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        uwu.info("✅ Successfully fetched admin token")
+    except subprocess.CalledProcessError as e:
+        uwu.error(f"Failed to fetch admin token: {e}")
+        raise click.ClickException("Failed to fetch admin token")
+
+    # Find the downloaded token file
+    token_files = list(tmp_dir.glob("*.token"))
+    if not token_files:
+        uwu.error("Token file not found after SCP transfer")
+        raise click.ClickException("Failed to locate downloaded token")
+
+    return token_files[0]
+
+
+def save_keys(hostname: str, pub_key: str, token_file: Path, force: bool) -> None:
+    """Save the fetched keys to the secrets directory.
+
+    Args:
+        hostname: The hostname the keys are from
+        pub_key: The public key string
+        token_file: Path to the temporary token file
+        force: Whether to overwrite existing files
+
+    Raises:
+        click.ClickException: If saving fails
+    """
+    dest_dir = Path("secrets/attic")
+
+    # Prepare destination paths
+    user = "ld"
+    cache_name = "master"
+    pub_key_dest = dest_dir / f"{hostname}_{cache_name}.pub"
+    token_dest = dest_dir / f"{hostname}_{cache_name}_{user}.token"
+
+    # Create destination directory
+    uwu.info(f"Saving keys to {dest_dir}...")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    # Check for existing files and get confirmation
+    existing_files = []
+    if pub_key_dest.exists():
+        existing_files.append(str(pub_key_dest))
+    if token_dest.exists():
+        existing_files.append(str(token_dest))
+
+    if existing_files and not force:
+        uwu.warn("One or more destination files already exist:")
+        for f in existing_files:
+            uwu.warn(f"  - {f}")
+
+        try:
+            response = input("Do you want to overwrite them? (y/N) ").strip().lower()
+            if not response.startswith('y'):
+                uwu.info("Aborting.")
+                raise click.ClickException("Aborted by user")
+        except (EOFError, KeyboardInterrupt):
+            uwu.error("\nAborted by user")
+            raise click.ClickException("Aborted by user")
+
+    # Save public key
+    pub_key_dest.write_text(pub_key + "\n")
+    uwu.info(f"✅ Saved public key to {pub_key_dest}")
+
+    # Save admin token
+    copyfile(token_file, token_dest)
+    uwu.info(f"✅ Saved admin token to {token_dest}")
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.option(
+    "-a",
+    "--address",
+    help="Manually provide the IP address of the host"
+)
+@click.option(
+    "-f",
+    "--force",
+    is_flag=True,
+    help="Force overwrite of existing keys without prompting"
+)
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity (can be used multiple times)"
+)
+@click.option(
+    "-s",
+    "--silent",
+    is_flag=True,
+    help="Suppress all output except errors"
+)
+def main(
+    hostname: Optional[str],
+    address: Optional[str],
+    force: bool,
+    verbose: int,
+    silent: bool
+) -> None:
+    """Fetch client keys from an Attic server.
+
+    Fetches the public key and admin token from a deployed Attic server.
+
+    Arguments:
+        HOSTNAME  The name of the host to fetch keys from (e.g., nix-cache)
+
+    If HOSTNAME is not provided, this command will show help.
+
+    \b
+    Examples:
+        attic-fetch-client-keys nix-cache
+        attic-fetch-client-keys -a 192.168.1.100 nix-cache
+        attic-fetch-client-keys --force nix-cache
+    """
+    if hostname is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    if verbose > 0 and silent:
+        uwu.error("Cannot use both --verbose and --silent options")
+        sys.exit(1)
+
+    if silent:
+        uwu.set_silent()
+    elif verbose > 0:
+        uwu.set_verbose_level_3()
+
+    # Change to repository root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+    try:
+        os.chdir(repo_root)
+    except Exception as e:
+        uwu.error(f"Could not change to repository root: {e}")
+        sys.exit(1)
+
+    tmp_dir = None
+    try:
+        # Discover host information
+        uwu.info(f"Resolving IP address and SSH port for host '{hostname}'...")
+        host_address, host_port = discover_host_info(hostname, address)
+        uwu.info(f"Found IP: {host_address}, SSH Port: {host_port}")
+
+        # Create temporary directory
+        tmp_dir = Path(tempfile.mkdtemp())
+
+        # Fetch public key
+        pub_key = fetch_public_key(hostname, host_address, host_port)
+
+        # Fetch admin token
+        token_file = fetch_admin_token(hostname, host_address, host_port, tmp_dir)
+
+        # Save keys
+        save_keys(hostname, pub_key, token_file, force)
+
+        uwu.info("Key fetching process completed successfully.")
+
+    except click.ClickException:
+        sys.exit(1)
+    finally:
+        # Cleanup temporary directory
+        if tmp_dir and tmp_dir.exists():
+            import shutil
+            shutil.rmtree(tmp_dir)
+
+
+if __name__ == "__main__":
+    main()

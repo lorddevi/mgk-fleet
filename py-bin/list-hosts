@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""List available hosts in the mgk-fleet project.
+
+Lists host directories in the hosts/ folder, excluding the 'common' directory.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+from typing import List
+
+# Import Click for CLI parsing
+import uwu
+import click
+
+
+def check_fd_installed() -> bool:
+    """Check if the 'fd' command is installed.
+
+    Returns:
+        bool: True if fd is installed, False otherwise
+    """
+    try:
+        subprocess.run(
+            ["fd", "--version"],
+            capture_output=True,
+            check=True
+        )
+        return True
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return False
+
+
+def list_hosts(repo_root: Path) -> List[str]:
+    """List available host directories in the repository.
+
+    Args:
+        repo_root: The repository root directory
+
+    Returns:
+        List of host names (directories)
+
+    Raises:
+        FileNotFoundError: If the hosts directory doesn't exist
+    """
+    hosts_dir = repo_root / "hosts"
+
+    if not hosts_dir.exists():
+        raise FileNotFoundError(f"Hosts directory not found: {hosts_dir}")
+
+    # Check if fd is installed
+    if not check_fd_installed():
+        uwu.error("'fd' command not found. Please install 'fd-find' (often just 'fd').")
+        sys.exit(1)
+
+    # Use fd to find directories under hosts/, excluding 'common'
+    try:
+        result = subprocess.run(
+            ["fd", "--max-depth", "1", "-t", "d", "-E", "common", ".", str(hosts_dir)],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+
+        # Parse the output - remove the repo_root/hosts/ prefix
+        hosts = []
+        for line in result.stdout.strip().split("\n"):
+            if line:
+                # Remove the path prefix and trailing slashes
+                host_name = line.replace(str(hosts_dir) + "/", "").rstrip("/")
+                hosts.append(host_name)
+
+        return sorted(hosts)
+    except subprocess.CalledProcessError as e:
+        uwu.error(f"Error running fd command: {e}")
+        sys.exit(1)
+
+
+def filter_hosts(hosts: List[str], exclude: List[str]) -> List[str]:
+    """Filter a list of hosts to exclude certain patterns.
+
+    Args:
+        hosts: List of host names
+        exclude: List of patterns to exclude
+
+    Returns:
+        List of filtered host names
+    """
+    if not exclude:
+        return hosts
+
+    filtered = []
+    for host in hosts:
+        exclude_host = False
+        for pattern in exclude:
+            if pattern in host:
+                exclude_host = True
+                break
+        if not exclude_host:
+            filtered.append(host)
+
+    return filtered
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.option(
+    "-a",
+    "--all",
+    is_flag=True,
+    help="List all available hosts"
+)
+@click.option(
+    "-x",
+    "--exclude",
+    multiple=True,
+    help="Exclude hosts containing this pattern (can be used multiple times)"
+)
+@click.option(
+    "-q",
+    "--quiet",
+    is_flag=True,
+    help="Only list host names, one per line"
+)
+@click.option(
+    "-r",
+    "--raw",
+    is_flag=True,
+    help="Machine-friendly output (JSON array)"
+)
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity (can be used multiple times)"
+)
+def main(
+    all: bool,
+    exclude: List[str],
+    quiet: bool,
+    raw: bool,
+    verbose: int
+) -> None:
+    """List available hosts in the mgk-fleet project.
+
+    Lists host directories in the hosts/ folder, excluding the 'common' directory.
+
+    If --all is not provided, this command will show help.
+
+    \b
+    Examples:
+        list-hosts --all
+        list-hosts -a
+        list-hosts -a --exclude test
+        list-hosts -a -x test -x cache
+    """
+    if not all:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    if quiet and verbose > 0:
+        uwu.error("Cannot use both --quiet and --verbose options")
+        sys.exit(1)
+
+    if raw and verbose > 0:
+        uwu.error("Cannot use both --raw and --verbose options")
+        sys.exit(1)
+
+    if verbose > 0:
+        uwu.set_verbose_level_3()
+    elif quiet:
+        uwu.set_silent()
+
+    # Get script directory and repository root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    try:
+        uwu.debug(f"Scanning for hosts in {repo_root}/hosts")
+        hosts = list_hosts(repo_root)
+        uwu.debug(f"Found {len(hosts)} total hosts")
+
+        # Filter hosts if requested
+        if exclude:
+            uwu.debug(f"Applying exclusions: {', '.join(exclude)}")
+            hosts = filter_hosts(hosts, list(exclude))
+            uwu.debug(f"After filtering: {len(hosts)} hosts")
+
+        if not hosts:
+            if raw:
+                click.echo(json.dumps([]))
+            else:
+                uwu.info("No hosts found matching criteria")
+            return
+
+        # Output hosts
+        if raw:
+            click.echo(json.dumps(hosts, indent=2))
+        elif quiet:
+            for host in hosts:
+                click.echo(host)
+        else:
+            uwu.info(f"Found {len(hosts)} host(s):")
+            for host in hosts:
+                click.echo(f"  • {host}")
+
+    except FileNotFoundError as e:
+        uwu.error(f"Error: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

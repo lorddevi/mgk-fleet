@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Generate JWT secret for the attic server.
+
+This script generates a JWT secret for the attic server and saves it to the
+specified host's secrets directory.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+import subprocess
+from typing import Optional
+
+import click
+import uwu
+
+
+def validate_host_exists(hostname: str, repo_root: Path) -> bool:
+    """Check if host configuration directory exists.
+
+    Args:
+        hostname: The hostname to check
+        repo_root: Path to the repository root
+
+    Returns:
+        True if host directory exists, False otherwise
+    """
+    host_dir = repo_root / "hosts" / hostname
+    return host_dir.exists() and host_dir.is_dir()
+
+
+def check_existing_jwt(jwt_file: Path) -> bool:
+    """Check if JWT file already exists.
+
+    Args:
+        jwt_file: Path to the JWT file
+
+    Returns:
+        True if file exists, False otherwise
+    """
+    return jwt_file.exists()
+
+
+def get_overwrite_confirmation(jwt_file: Path) -> bool:
+    """Get user confirmation to overwrite existing JWT file.
+
+    Args:
+        jwt_file: Path to the JWT file
+
+    Returns:
+        True if user confirms overwrite, False otherwise
+    """
+    uwu.error(f"Warning: '{jwt_file}' already exists. Overwrite? (y/N)")
+    try:
+        reply = input()
+        if not reply.lower().startswith('y'):
+            uwu.error("Aborting.")
+            return False
+        return True
+    except (EOFError, KeyboardInterrupt):
+        uwu.error("\nAborting.")
+        return False
+
+
+def generate_jwt_secret(jwt_file: Path) -> None:
+    """Generate JWT secret using openssl and save to file.
+
+    Args:
+        jwt_file: Path where JWT secret will be saved
+    """
+    uwu.info(f"Generating JWT secret...")
+
+    # Generate 4096-bit RSA key and base64 encode it
+    try:
+        result = subprocess.run(
+            ["openssl", "genrsa", "-traditional", "4096"],
+            capture_output=True,
+            check=True,
+            text=True
+        )
+
+        # Write base64 encoded key to file
+        private_key = result.stdout
+        jwt_file.write_text(private_key)
+
+        uwu.info(f"Successfully generated and saved JWT secret to {jwt_file}")
+
+    except subprocess.CalledProcessError as e:
+        uwu.error(f"Failed to generate JWT secret: {e}")
+        sys.exit(1)
+    except Exception as e:
+        uwu.error(f"Error writing JWT file: {e}")
+        sys.exit(1)
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.option(
+    "-f",
+    "--force",
+    is_flag=True,
+    help="Overwrite existing JWT secret without prompting"
+)
+def main(hostname: str | None, force: bool) -> None:
+    """Generate JWT secret for attic server.
+
+    Generates a JWT secret for the attic server and saves it to the
+    specified host's secrets directory.
+
+    \b
+    Examples:
+        attic-gen-jwt nixos-01
+        attic-gen-jwt --force nixos-01
+    """
+    if hostname is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    # Type assertion - mypy doesn't track the None check above
+    assert hostname is not None
+
+    # Establish the repository root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    # Change to repository root
+    try:
+        os.chdir(repo_root)
+    except Exception as e:
+        uwu.error(f"Could not change to repository root: {e}")
+        sys.exit(1)
+
+    # Validate that host configuration exists
+    if not validate_host_exists(hostname, repo_root):
+        uwu.error(f"Host directory 'hosts/{hostname}' not found.")
+        sys.exit(1)
+
+    # Set up paths
+    secrets_dir = repo_root / "hosts" / hostname / "secrets" / "attic"
+    jwt_file = secrets_dir / "attic-server.jwt"
+
+    # Ensure the secrets directory exists
+    try:
+        secrets_dir.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        uwu.error(f"Failed to create secrets directory: {e}")
+        sys.exit(1)
+
+    # Check if JWT file already exists
+    if check_existing_jwt(jwt_file) and not force:
+        if not get_overwrite_confirmation(jwt_file):
+            sys.exit(1)
+
+    # Generate JWT secret
+    generate_jwt_secret(jwt_file)
+
+
+if __name__ == "__main__":
+    main()

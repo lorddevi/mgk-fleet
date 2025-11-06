@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Deploy NixOS configuration to a bare metal host using nixos-anywhere.
+
+This script deploys NixOS configurations to bare metal hosts using the
+nixos-anywhere tool. It validates configuration, shows deployment summary,
+prompts for confirmation, and executes the deployment.
+
+Usage:
+    day0-deploy <hostname> <ip-address> [options]
+
+Arguments:
+    hostname     The hostname to deploy (must have configuration in hosts/)
+    ip_address   The IP address of the target host
+
+Options:
+    --noconfirm  Skip confirmation prompts (dangerous!)
+    --help       Show this help message
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+from typing import Optional
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+import click
+import uwu
+
+
+def list_available_configurations(repo_root: Path) -> list[str]:
+    """List available host configurations.
+
+    Args:
+        repo_root: Path to the repository root
+
+    Returns:
+        List of available configuration names
+    """
+    hosts_dir = repo_root / "hosts"
+    if not hosts_dir.exists():
+        return []
+
+    configs = []
+    for item in hosts_dir.iterdir():
+        if item.is_dir() and item.name != "common":
+            configs.append(item.name)
+
+    return sorted(configs)
+
+
+def show_help() -> None:
+    """Display help message."""
+    # Extract the script name without path
+    script_name = Path(sys.argv[0]).name
+
+    click.echo("🌱 day0-deploy - Deploy NixOS configuration to a bare metal host")
+    click.echo("")
+    click.echo("⚠️  WARNING: This is a DESTRUCTIVE operation that will ERASE ALL DATA on the target machine!⚠️")
+    click.echo("")
+    click.echo(f"Usage: {script_name} <hostname> <ip-address> [-n] [-h]")
+    click.echo(f"Example: {script_name} nixos-01 10.1.0.30")
+    click.echo("")
+    click.echo("Options:")
+    click.echo("  -n, --noconfirm    Skip confirmation prompt (use with extreme caution!)")
+    click.echo("  -h, --help         Show this help message")
+    click.echo("")
+    click.echo("To see available host configurations, run: list-hosts")
+
+    sys.exit(0)
+
+
+def validate_host_exists(hostname: str, repo_root: Path) -> bool:
+    """Check if host configuration exists.
+
+    Args:
+        hostname: The hostname to check
+        repo_root: Path to the repository root
+
+    Returns:
+        True if configuration exists, False otherwise
+    """
+    host_dir = repo_root / "hosts" / hostname
+    return host_dir.exists() and host_dir.is_dir()
+
+
+def get_confirmation(hostname: str, target_ip: str) -> bool:
+    """Get user confirmation for deployment.
+
+    Args:
+        hostname: The hostname being deployed
+        target_ip: The target IP address
+
+    Returns:
+        True if user confirms, False otherwise
+    """
+    uwu.error("WARNING: This operation will DESTROY ALL DATA on the target machine!")
+    uwu.info("The following actions will be performed:")
+    uwu.info(f"1. Connect to root@{target_ip}")
+    uwu.info(f"2. WIPE ALL DISKS on the target machine")
+    uwu.info(f"3. Install NixOS with the configuration from the '{hostname}' host")
+    uwu.error("THIS CANNOT BE UNDONE!")
+
+    # First confirmation
+    try:
+        confirm = input("Are you absolutely sure you want to continue? (Type 'YES' to confirm): ")
+        if confirm != "YES":
+            uwu.error("Deployment cancelled by user")
+            return False
+    except (EOFError, KeyboardInterrupt):
+        uwu.error("\nDeployment cancelled by user")
+        return False
+
+    # Second confirmation
+    uwu.error(f"FINAL WARNING: This will ERASE ALL DATA on {target_ip}!")
+    try:
+        final_confirm = input("Type 'CONFIRM' to proceed with the deployment: ")
+        if final_confirm != "CONFIRM":
+            uwu.error("Deployment cancelled by user")
+            return False
+    except (EOFError, KeyboardInterrupt):
+        uwu.error("\nDeployment cancelled by user")
+        return False
+
+    return True
+
+
+def show_deployment_summary(hostname: str, target_ip: str) -> None:
+    """Display deployment summary.
+
+    Args:
+        hostname: The hostname being deployed
+        target_ip: The target IP address
+    """
+    uwu.info("=== Deployment Summary ===")
+    uwu.info(f"Hostname: {hostname}")
+    uwu.info(f"Target IP: {target_ip}")
+    uwu.info(f"Command to be executed: nixos-anywhere --flake .#{hostname} root@{target_ip}")
+
+
+def execute_deployment(hostname: str, target_ip: str) -> int:
+    """Execute nixos-anywhere deployment.
+
+    Args:
+        hostname: The hostname to deploy
+        target_ip: The target IP address
+
+    Returns:
+        Exit code from nixos-anywhere
+    """
+    uwu.info(f"Starting deployment to {hostname} ({target_ip})...")
+
+    # Build nixos-anywhere command
+    cmd = [
+        "nixos-anywhere",
+        "--no-substitute-on-destination",
+        "--flake",
+        f".#{hostname}",
+        f"root@{target_ip}"
+    ]
+
+    uwu.debug(f"Executing: {' '.join(cmd)}")
+
+    # Execute with output streaming
+    result = subprocess.run(cmd, check=False)
+
+    return result.returncode
+
+
+def main() -> None:
+    """Main entry point that handles help before Click processing."""
+    # Check for help flag before Click processes it
+    if "--help" in sys.argv or "-h" in sys.argv:
+        show_help()
+
+    # Check if no arguments provided - show help
+    if len(sys.argv) == 1:
+        show_help()
+
+    # Use Click to parse remaining arguments
+    @click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+    @click.argument("hostname", required=False)
+    @click.argument("ip_address", required=False)
+    @click.option(
+        "-n",
+        "--noconfirm",
+        is_flag=True,
+        help="Skip confirmation prompt (use with extreme caution!)"
+    )
+    def deploy_command(
+        hostname: str | None,
+        ip_address: str | None,
+        noconfirm: bool
+    ) -> None:
+        """Deploy NixOS configuration to a bare metal host.
+
+        Deploys NixOS configurations to bare metal hosts using nixos-anywhere.
+        Validates configuration, shows summary, prompts for confirmation, and executes deployment.
+
+        Arguments:
+            HOSTNAME     The hostname to deploy (must have configuration in hosts/)
+            IP_ADDRESS   The IP address of the target host
+
+        Options:
+            -n, --noconfirm  Skip confirmation prompt
+
+        Examples:
+            day0-deploy nixos-01 10.1.0.30
+            day0-deploy -n nixos-01 10.1.0.30
+        """
+        # If hostname or ip_address is missing, show help
+        if hostname is None or ip_address is None:
+            show_help()
+
+        # Type assertions - mypy doesn't track the None check above
+        assert hostname is not None
+        assert ip_address is not None
+
+        # Establish the repository root
+        script_dir = Path(__file__).parent
+        repo_root = script_dir.parent
+
+        # Change to repository root
+        try:
+            repo_root.resolve().is_dir()
+            import os
+            os.chdir(repo_root)
+        except Exception as e:
+            uwu.error(f"Could not change to repository root: {e}")
+            sys.exit(1)
+
+        # Validate that host configuration exists
+        if not validate_host_exists(hostname, repo_root):
+            uwu.error(f"No configuration found for host '{hostname}'")
+            sys.exit(1)
+
+        # Show deployment summary
+        show_deployment_summary(hostname, ip_address)
+
+        # Get confirmation unless --noconfirm is set
+        if not noconfirm:
+            if not get_confirmation(hostname, ip_address):
+                sys.exit(1)
+
+        # Execute deployment
+        exit_code = execute_deployment(hostname, ip_address)
+
+        # Show result
+        if exit_code == 0:
+            uwu.info(f"✅ Successfully deployed {hostname} to {ip_address}")
+            uwu.info("The system will now reboot with the new configuration.")
+            sys.exit(0)
+        else:
+            uwu.error(f"❌ Deployment to {hostname} failed with exit code {exit_code}")
+            uwu.error("Check the error messages above for details.")
+            sys.exit(exit_code)
+
+    # Call the Click command
+    deploy_command()
+
+
+if __name__ == "__main__":
+    main()
+

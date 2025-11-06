@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Test build NixOS configurations for different hosts.
+
+This script builds and validates NixOS configurations for testing purposes.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+# Import UWU and Click modules
+import uwu
+import click
+
+
+def validate_hostname(hostname: str) -> bool:
+    """Validate that a hostname is acceptable.
+
+    Args:
+        hostname: The hostname to validate
+
+    Returns:
+        bool: True if valid, False otherwise
+    """
+    if not hostname:
+        return False
+
+    if not all(c.isalnum() or c in "-_" for c in hostname):
+        return False
+
+    return True
+
+
+def show_available_configs(repo_root: Path) -> None:
+    """Display available configurations.
+
+    Args:
+        repo_root: The repository root directory
+    """
+    hosts_dir = repo_root / "hosts"
+
+    if hosts_dir.exists():
+        import os
+        for item in sorted(os.listdir(hosts_dir)):
+            if not item.startswith('.') and item != 'common':
+                uwu.info(f"  - {item}")
+    else:
+        uwu.info("  No configurations found in hosts/ directory")
+
+
+def run_nix_build(
+    hostname: str,
+    repo_root: Path,
+    verbose: bool,
+    show_trace: bool
+) -> subprocess.CompletedProcess[bytes]:
+    """Run nix build for a host configuration.
+
+    Args:
+        hostname: The hostname to build
+        repo_root: The repository root directory
+        verbose: Whether to show verbose output
+        show_trace: Whether to show trace on error
+
+    Returns:
+        subprocess.CompletedProcess: The completed process
+
+    Raises:
+        subprocess.CalledProcessError: If the build fails
+    """
+    nix_cmd = f".#nixosConfigurations.{hostname}.config.system.build.toplevel"
+
+    if verbose:
+        uwu.info(f"Running: nix build {nix_cmd}")
+    else:
+        uwu.info(f"Building configuration for '{hostname}'...")
+
+    cmd = ["nix", "build", nix_cmd]
+    if show_trace:
+        cmd.append("--show-trace")
+
+    return subprocess.run(
+        cmd,
+        cwd=repo_root,
+        capture_output=False,
+        check=True
+    )
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.option(
+    "-f",
+    "--flake",
+    is_flag=True,
+    help="Force rebuild by ignoring existing build results"
+)
+@click.option(
+    "-v",
+    "--verbose",
+    is_flag=True,
+    help="Show verbose output"
+)
+@click.option(
+    "-t",
+    "--trace",
+    is_flag=True,
+    help="Show trace on error"
+)
+def main(
+    hostname: str | None,
+    flake: bool,
+    verbose: bool,
+    trace: bool
+) -> None:
+    """Test build NixOS configuration for HOSTNAME.
+
+    Builds and validates the NixOS configuration for the specified host.
+    This is useful for testing configurations before deploying them to ensure
+    everything is configured correctly.
+
+    The script will:
+    - Locate the configuration in hosts/<hostname>/
+    - Build the NixOS configuration using 'nix build'
+    - Report success or failure with detailed error messages
+
+    If HOSTNAME is not provided, this command will show help.
+
+    \b
+    Examples:
+        test-build nixos-01
+        test-build --verbose --trace nixos-01
+        test-build --flake nixos-01
+
+    Available hosts can be listed using: list-hosts -a
+    """
+    if hostname is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    if not validate_hostname(hostname):
+        uwu.error(f"Invalid hostname '{hostname}'. Use only alphanumeric characters, hyphens, and underscores.")
+        sys.exit(1)
+
+    if verbose:
+        uwu.set_verbose_level_3()
+
+    # Get script directory and repository root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    # Change to repository root
+    try:
+        repo_root.resolve().is_dir()
+        import os
+        os.chdir(repo_root)
+    except Exception as e:
+        uwu.error(f"Could not change to repository root: {e}")
+        sys.exit(1)
+
+    # Check if the host directory exists
+    host_dir = repo_root / "hosts" / hostname
+
+    if not host_dir.exists():
+        uwu.error(f"No configuration found for host '{hostname}'")
+        uwu.info("Available configurations in hosts/ directory:")
+        show_available_configs(repo_root)
+        sys.exit(1)
+
+    try:
+        # Run the build
+        uwu.debug(f"Building NixOS configuration for {hostname}")
+        uwu.debug(f"Repository root: {repo_root}")
+
+        run_nix_build(hostname, repo_root, verbose, trace)
+
+        # Success
+        uwu.info(f"✅ Successfully built configuration for '{hostname}'")
+        uwu.info("The built system configuration is available in the 'result' symlink.")
+
+        activate_cmd = f"nixos-rebuild switch --flake .#{hostname}"
+        uwu.info(f"To activate this configuration, use: {activate_cmd}")
+
+    except subprocess.CalledProcessError:
+        # Build failed
+        uwu.error(f"❌ Failed to build configuration for '{hostname}'")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

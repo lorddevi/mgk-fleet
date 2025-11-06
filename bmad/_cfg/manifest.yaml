@@ -1,0 +1,15 @@
+installation:
+  version: 6.0.0-alpha.5
+  installDate: '2025-11-04T10:30:43.808Z'
+  lastUpdated: '2025-11-04T10:30:43.808Z'
+modules:
+  - core
+  - bmb
+  - bmm
+  - cis
+ides:
+  - kilo
+  - claude-code
+  - gemini
+  - opencode
+  - windsurf

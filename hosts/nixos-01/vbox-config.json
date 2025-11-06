@@ -1,0 +1,11 @@
+{
+    "vm_name": "nixos-01",
+    "iso_path": "C:\\Users\\LordDevi\\Downloads\\nixos-minimal-25.05.809873.9a094440e02a-x86_64-linux.iso",
+    "bridge_adapter_name": "Marvell AQtion 10Gbit Network Adapter",
+    "mac_address": "389669328f9e",
+    "pre_allocate": false,
+    "ram_mb": 8192,
+    "cpus": 4,
+    "vdi_size_mb": 30720,
+    "vm_folder": "C:\\Users\\LordDevi\\VirtualBox VMs"
+}

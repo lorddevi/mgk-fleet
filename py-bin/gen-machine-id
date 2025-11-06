@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""
+Generate a random machine-id and save it to the specified host's directory.
+
+This script generates a UUID and saves it to hosts/<hostname>/secrets/machine-id
+for use in the MGK Fleet infrastructure management system.
+"""
+
+import os
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+# Add lib/python to path for uwu package
+sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
+
+# Import UWU and Click modules
+import uwu
+import click
+
+
+def generate_machine_id() -> str:
+    """Generate a random machine ID (UUID without hyphens).
+
+    Returns:
+        str: Machine ID as a 32-character hex string
+    """
+    return str(uuid4()).replace("-", "")
+
+
+def save_machine_id(id_file: Path, machine_id: str) -> None:
+    """Save the machine ID to a file.
+
+    Args:
+        id_file: Path where the machine-id should be saved
+        machine_id: The machine ID string to save
+
+    Raises:
+        OSError: If the file cannot be written
+    """
+    id_file.write_text(machine_id + "\n")
+
+
+def validate_hostname(hostname: str) -> bool:
+    """Validate that a hostname is acceptable.
+
+    Args:
+        hostname: The hostname to validate
+
+    Returns:
+        bool: True if valid, False otherwise
+    """
+    if not hostname:
+        return False
+
+    if not all(c.isalnum() or c in "-_" for c in hostname):
+        return False
+
+    return True
+
+
+@click.command(context_settings=dict(help_option_names=["-h", "--help"]))
+@click.argument("hostname", required=False)
+@click.option(
+    "-f",
+    "--force",
+    is_flag=True,
+    help="Overwrite existing machine-id without confirmation"
+)
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity (can be used multiple times)"
+)
+@click.option(
+    "-s",
+    "--silent",
+    is_flag=True,
+    help="Suppress all output except errors"
+)
+def main(hostname: str | None, force: bool, verbose: int, silent: bool) -> None:
+    """Generate and save a machine-id for HOSTNAME.
+
+    Generates a UUID and saves it to hosts/<hostname>/secrets/machine-id
+    for use in the MGK Fleet infrastructure management system.
+
+    If HOSTNAME is not provided, this command will show help.
+
+    \b
+    Examples:
+        gen-machine-id nixos-01
+        gen-machine-id --force nixos-01
+        gen-machine-id -v -f nixos-01
+    """
+    if hostname is None:
+        click.echo(click.get_current_context().get_help())
+        ctx = click.get_current_context()
+        ctx.exit()
+
+    if not validate_hostname(hostname):
+        uwu.error(f"Invalid hostname '{hostname}'. Use only alphanumeric characters, hyphens, and underscores.")
+        sys.exit(1)
+
+    if silent and verbose > 0:
+        uwu.error("Cannot use both --silent and --verbose options")
+        sys.exit(1)
+
+    if silent:
+        uwu.set_silent()
+    elif verbose > 0:
+        uwu.set_verbose_level_3()
+
+    # Get script directory and repository root
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+
+    # Change to repository root
+    os.chdir(repo_root)
+
+    # Define paths
+    host_dir = Path(f"hosts/{hostname}")
+    id_file = host_dir / "secrets" / "machine-id"
+
+    # Check if host directory exists
+    if not host_dir.exists():
+        uwu.error(f"Host directory '{host_dir}' not found.")
+        sys.exit(1)
+
+    # Check if machine-id file already exists
+    if id_file.exists():
+        if force:
+            uwu.info(f"Overwriting existing machine-id at {id_file}")
+        else:
+            if not click.confirm(f"Warning: '{id_file}' already exists. Overwrite?"):
+                uwu.info("Aborting.")
+                sys.exit(0)
+            uwu.info("Overwriting existing machine-id...")
+
+    try:
+        # Generate machine-id
+        uwu.debug("Generating new machine ID...")
+        machine_id = generate_machine_id()
+
+        # Save to file
+        uwu.debug(f"Saving machine ID to {id_file}")
+        save_machine_id(id_file, machine_id)
+
+        # Print success message
+        uwu.info(f"Successfully generated and saved machine-id for {hostname}")
+
+    except OSError as e:
+        uwu.error(f"Failed to write machine-id file: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

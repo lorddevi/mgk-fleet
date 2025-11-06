@@ -44,17 +44,21 @@
         jq
         git
         openssl
-	fd
-	ripgrep
-	alejandra
-	deadnix
-	statix
-	nushell
+        fd
+        ripgrep
+        alejandra
+        deadnix
+        statix
+        python3
+        python3Packages.mypy
+        python3Packages.pytest
+        python3Packages.setuptools
+        python3Packages.wheel
+        python3Packages.pip
+        python3Packages.click
+        # Direnv for automatic environment management
+        direnv
       ];
-      shellHook = ''
-        echo "Entering development shell with nushell."
-        exec nu
-      '';
     };
   };
 }
