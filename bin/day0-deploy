@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Deploy NixOS configuration to a bare metal host using nixos-anywhere.
+"""Deploy NixOS configurations to hosts using nixos-anywhere.
 
-This script deploys NixOS configurations to bare metal hosts using the
+This script deploys NixOS configurations to various types of hosts using the
 nixos-anywhere tool. It validates configuration, shows deployment summary,
 prompts for confirmation, and executes the deployment.
 
@@ -13,8 +13,8 @@ Arguments:
     ip_address   The IP address of the target host
 
 Options:
-    --noconfirm  Skip confirmation prompts (dangerous!)
-    --help       Show this help message
+    --no-confirm  Skip confirmation prompts (dangerous!)
+    --help        Show this help message
 """
 
 import subprocess
@@ -55,7 +55,7 @@ def show_help() -> None:
     # Extract the script name without path
     script_name = Path(sys.argv[0]).name
 
-    click.echo("🌱 day0-deploy - Deploy NixOS configuration to a bare metal host")
+    click.echo("🌱 day0-deploy - Deploy NixOS configurations to hosts")
     click.echo("")
     click.echo("⚠️  WARNING: This is a DESTRUCTIVE operation that will ERASE ALL DATA on the target machine!⚠️")
     click.echo("")
@@ -63,7 +63,7 @@ def show_help() -> None:
     click.echo(f"Example: {script_name} nixos-01 10.1.0.30")
     click.echo("")
     click.echo("Options:")
-    click.echo("  -n, --noconfirm    Skip confirmation prompt (use with extreme caution!)")
+    click.echo("  -n, --no-confirm   Skip confirmation prompt (use with extreme caution!)")
     click.echo("  -h, --help         Show this help message")
     click.echo("")
     click.echo("To see available host configurations, run: list-hosts")
@@ -184,18 +184,18 @@ def main() -> None:
     @click.argument("ip_address", required=False)
     @click.option(
         "-n",
-        "--noconfirm",
+        "--no-confirm",
         is_flag=True,
         help="Skip confirmation prompt (use with extreme caution!)"
     )
     def deploy_command(
         hostname: str | None,
         ip_address: str | None,
-        noconfirm: bool
+        no_confirm: bool
     ) -> None:
-        """Deploy NixOS configuration to a bare metal host.
+        """Deploy NixOS configurations to hosts.
 
-        Deploys NixOS configurations to bare metal hosts using nixos-anywhere.
+        Deploys NixOS configurations to various types of hosts using nixos-anywhere.
         Validates configuration, shows summary, prompts for confirmation, and executes deployment.
 
         Arguments:
@@ -203,7 +203,7 @@ def main() -> None:
             IP_ADDRESS   The IP address of the target host
 
         Options:
-            -n, --noconfirm  Skip confirmation prompt
+            -n, --no-confirm  Skip confirmation prompt
 
         Examples:
             day0-deploy nixos-01 10.1.0.30
@@ -238,8 +238,8 @@ def main() -> None:
         # Show deployment summary
         show_deployment_summary(hostname, ip_address)
 
-        # Get confirmation unless --noconfirm is set
-        if not noconfirm:
+        # Get confirmation unless --no-confirm is set
+        if not no_confirm:
             if not get_confirmation(hostname, ip_address):
                 sys.exit(1)
 
