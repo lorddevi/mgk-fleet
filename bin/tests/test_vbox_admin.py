@@ -9,14 +9,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-def test_vbox_admin_script_exists():
+def test_vbox_admin_script_exists() -> None:
     """Test that the vbox-admin script exists and is executable."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_vbox_admin_help():
+def test_vbox_admin_help() -> None:
     """Test that vbox-admin --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     result = subprocess.run(
@@ -29,7 +29,7 @@ def test_vbox_admin_help():
     assert "Manage VirtualBox test VMs" in result.stdout
 
 
-def test_vbox_admin_no_arguments():
+def test_vbox_admin_no_arguments() -> None:
     """Test that vbox-admin with no arguments shows help."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     result = subprocess.run(
@@ -42,7 +42,7 @@ def test_vbox_admin_no_arguments():
     assert "Manage VirtualBox test VMs" in result.stdout
 
 
-def test_vbox_admin_missing_command():
+def test_vbox_admin_missing_command() -> None:
     """Test that vbox-admin with missing command shows help."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -57,7 +57,7 @@ def test_vbox_admin_missing_command():
     assert "Usage:" in result.stdout
 
 
-def test_vbox_admin_missing_hostname():
+def test_vbox_admin_missing_hostname() -> None:
     """Test that vbox-admin with missing hostname shows help."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
 
@@ -70,7 +70,7 @@ def test_vbox_admin_missing_hostname():
     assert "Usage:" in result.stdout
 
 
-def test_vbox_admin_invalid_command():
+def test_vbox_admin_invalid_command() -> None:
     """Test that vbox-admin rejects invalid commands."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -85,7 +85,7 @@ def test_vbox_admin_invalid_command():
     assert "Unknown command" in result.stderr
 
 
-def test_vbox_admin_nonexistent_host():
+def test_vbox_admin_nonexistent_host() -> None:
     """Test that vbox-admin handles non-existent host gracefully."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -100,7 +100,7 @@ def test_vbox_admin_nonexistent_host():
     assert "Configuration file not found" in result.stderr
 
 
-def test_vbox_admin_verbose_mode():
+def test_vbox_admin_verbose_mode() -> None:
     """Test that vbox-admin --verbose provides detailed output."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -117,7 +117,7 @@ def test_vbox_admin_verbose_mode():
     assert "VM" in result.stdout or "INFO" in result.stdout
 
 
-def test_vbox_admin_silent_mode():
+def test_vbox_admin_silent_mode() -> None:
     """Test that vbox-admin --silent suppresses output."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -133,7 +133,7 @@ def test_vbox_admin_silent_mode():
     # (errors might still be present)
 
 
-def test_vbox_admin_config_loading():
+def test_vbox_admin_config_loading() -> None:
     """Test that vbox-admin can load and parse JSON config."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -155,7 +155,7 @@ def test_vbox_admin_config_loading():
     assert config["vm_name"] == "nixos-01"
 
 
-def test_vbox_admin_conflicting_options():
+def test_vbox_admin_conflicting_options() -> None:
     """Test that vbox-admin rejects conflicting options."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
 
@@ -168,7 +168,7 @@ def test_vbox_admin_conflicting_options():
     assert "Cannot use both" in result.stderr
 
 
-def test_vbox_admin_destroy_command():
+def test_vbox_admin_destroy_command() -> None:
     """Test that vbox-admin destroy command works."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -185,7 +185,7 @@ def test_vbox_admin_destroy_command():
     assert "destroying existing VM" in result.stdout
 
 
-def test_vbox_admin_create_command():
+def test_vbox_admin_create_command() -> None:
     """Test that vbox-admin create command works."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -202,7 +202,7 @@ def test_vbox_admin_create_command():
     assert "Creating new VM" in result.stdout or "VM" in result.stdout
 
 
-def test_vbox_admin_verbose_count():
+def test_vbox_admin_verbose_count() -> None:
     """Test that vbox-admin -v can be used multiple times."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent
@@ -219,7 +219,7 @@ def test_vbox_admin_verbose_count():
     assert "VM" in result.stdout or "destroy" in result.stdout
 
 
-def test_vbox_admin_executable():
+def test_vbox_admin_executable() -> None:
     """Test that vbox-admin is executable."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
 
@@ -234,7 +234,7 @@ def test_vbox_admin_executable():
     assert "Usage:" in result.stdout
 
 
-def test_vbox_admin_help_message_content():
+def test_vbox_admin_help_message_content() -> None:
     """Test that vbox-admin help message contains expected content."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
 
@@ -252,7 +252,7 @@ def test_vbox_admin_help_message_content():
     assert "destroy" in result.stdout
 
 
-def test_vbox_admin_incorrect_config_format():
+def test_vbox_admin_incorrect_config_format() -> None:
     """Test that vbox-admin handles malformed JSON config."""
     script_path = Path(__file__).parent.parent / "vbox-admin"
     repo_root = Path(__file__).parent.parent.parent

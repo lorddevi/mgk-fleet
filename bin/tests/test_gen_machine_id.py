@@ -6,14 +6,14 @@ import tempfile
 from pathlib import Path
 
 
-def test_gen_machine_id_script_exists():
+def test_gen_machine_id_script_exists() -> None:
     """Test that the gen-machine-id script exists and is executable."""
     script_path = Path(__file__).parent.parent / "gen-machine-id"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_gen_machine_id_help():
+def test_gen_machine_id_help() -> None:
     """Test that gen-machine-id --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "gen-machine-id"
     result = subprocess.run(
@@ -25,7 +25,7 @@ def test_gen_machine_id_help():
     assert "Usage:" in result.stdout
 
 
-def test_gen_machine_id_no_arguments():
+def test_gen_machine_id_no_arguments() -> None:
     """Test that gen-machine-id with no arguments shows help (no error)."""
     script_path = Path(__file__).parent.parent / "gen-machine-id"
     result = subprocess.run(
@@ -38,7 +38,7 @@ def test_gen_machine_id_no_arguments():
     assert "Generate and save a machine-id" in result.stdout
 
 
-def test_gen_machine_id_creates_file(tmp_path: Path):
+def test_gen_machine_id_creates_file(tmp_path: Path) -> None:
     """Test that gen-machine-id creates the machine-id file."""
     # Create test host directory in repo root (not tmp_path)
     hostname = "test-host"
@@ -77,7 +77,7 @@ def test_gen_machine_id_creates_file(tmp_path: Path):
             shutil.rmtree(host_dir)
 
 
-def test_gen_machine_id_nonexistent_host():
+def test_gen_machine_id_nonexistent_host() -> None:
     """Test that non-existent host directory returns error."""
     os.chdir(tmp_path := Path(tempfile.mkdtemp()))
 
@@ -92,7 +92,7 @@ def test_gen_machine_id_nonexistent_host():
     assert "not found" in result.stderr
 
 
-def test_gen_machine_id_uuid_format():
+def test_gen_machine_id_uuid_format() -> None:
     """Test that generated machine-id is in correct UUID format."""
     from uuid import uuid4
 
@@ -105,7 +105,7 @@ def test_gen_machine_id_uuid_format():
     assert all(c in "0123456789abcdef" for c in machine_id)
 
 
-def test_gen_machine_id_force_option():
+def test_gen_machine_id_force_option() -> None:
     """Test that gen-machine-id --force overwrites without prompting."""
     hostname = "test-host-force"
     repo_root = Path(__file__).parent.parent.parent
@@ -143,7 +143,7 @@ def test_gen_machine_id_force_option():
             shutil.rmtree(host_dir)
 
 
-def test_gen_machine_id_verbose_mode():
+def test_gen_machine_id_verbose_mode() -> None:
     """Test that gen-machine-id --verbose shows debug output."""
     hostname = "test-host-verbose"
     repo_root = Path(__file__).parent.parent.parent
@@ -172,7 +172,7 @@ def test_gen_machine_id_verbose_mode():
             shutil.rmtree(host_dir)
 
 
-def test_gen_machine_id_silent_mode():
+def test_gen_machine_id_silent_mode() -> None:
     """Test that gen-machine-id --silent suppresses output."""
     hostname = "test-host-silent"
     repo_root = Path(__file__).parent.parent.parent
@@ -202,7 +202,7 @@ def test_gen_machine_id_silent_mode():
             shutil.rmtree(host_dir)
 
 
-def test_gen_machine_id_invalid_hostname():
+def test_gen_machine_id_invalid_hostname() -> None:
     """Test that gen-machine-id rejects invalid hostnames."""
     script_path = Path(__file__).parent.parent / "gen-machine-id"
     repo_root = Path(__file__).parent.parent.parent

@@ -15,14 +15,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-def test_day0_deploy_script_exists():
+def test_day0_deploy_script_exists() -> None:
     """Test that the day0-deploy script exists and is executable."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_day0_deploy_help():
+def test_day0_deploy_help() -> None:
     """Test that day0-deploy --help works and returns 0."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
@@ -36,7 +36,7 @@ def test_day0_deploy_help():
     assert "WARNING:" in result.stdout or "DESTRUCTIVE" in result.stdout
 
 
-def test_day0_deploy_help_short():
+def test_day0_deploy_help_short() -> None:
     """Test that day0-deploy -h works."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
@@ -49,7 +49,7 @@ def test_day0_deploy_help_short():
     assert "Deploy NixOS configuration" in result.stdout
 
 
-def test_day0_deploy_noconfirm_short():
+def test_day0_deploy_noconfirm_short() -> None:
     """Test that day0-deploy -n works (short form of --no-confirm)."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
@@ -63,7 +63,7 @@ def test_day0_deploy_noconfirm_short():
     assert "Deploy NixOS configuration" in result.stdout
 
 
-def test_day0_deploy_no_arguments():
+def test_day0_deploy_no_arguments() -> None:
     """Test that day0-deploy with no arguments shows help (not error)."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
@@ -77,7 +77,7 @@ def test_day0_deploy_no_arguments():
     assert "Deploy NixOS configuration" in result.stdout
 
 
-def test_day0_deploy_missing_ip():
+def test_day0_deploy_missing_ip() -> None:
     """Test that day0-deploy with only hostname shows help (not error)."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     result = subprocess.run(
@@ -91,7 +91,7 @@ def test_day0_deploy_missing_ip():
     assert "Deploy NixOS configuration" in result.stdout
 
 
-def test_day0_deploy_nonexistent_host():
+def test_day0_deploy_nonexistent_host() -> None:
     """Test that day0-deploy rejects non-existent host configuration."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     repo_root = Path(__file__).parent.parent.parent
@@ -107,7 +107,7 @@ def test_day0_deploy_nonexistent_host():
     assert "No configuration found for host" in result.stderr or "nonexistent-host" in result.stderr
 
 
-def test_day0_deploy_executable():
+def test_day0_deploy_executable() -> None:
     """Test that day0-deploy is executable directly."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 
@@ -122,7 +122,7 @@ def test_day0_deploy_executable():
     assert "Deploy NixOS configuration" in result.stdout
 
 
-def test_day0_deploy_help_message_content():
+def test_day0_deploy_help_message_content() -> None:
     """Test that help message contains expected content."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 
@@ -141,7 +141,7 @@ def test_day0_deploy_help_message_content():
     assert "list-hosts" in result.stdout
 
 
-def test_day0_deploy_validates_host_directory():
+def test_day0_deploy_validates_host_directory() -> None:
     """Test that day0-deploy validates host configuration exists."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
     repo_root = Path(__file__).parent.parent.parent
@@ -159,7 +159,7 @@ def test_day0_deploy_validates_host_directory():
     assert "No configuration found for host" in result.stderr
 
 
-def test_day0_deploy_lists_available_configs():
+def test_day0_deploy_lists_available_configs() -> None:
     """Test that help shows reference to list-hosts script."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "day0-deploy"
 

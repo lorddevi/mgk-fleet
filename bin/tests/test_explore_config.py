@@ -6,14 +6,14 @@ import tempfile
 from pathlib import Path
 
 
-def test_explore_config_script_exists():
+def test_explore_config_script_exists() -> None:
     """Test that the explore-config script exists and is executable."""
     script_path = Path(__file__).parent.parent / "explore-config"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_explore_config_help():
+def test_explore_config_help() -> None:
     """Test that explore-config --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "explore-config"
     result = subprocess.run(
@@ -26,7 +26,7 @@ def test_explore_config_help():
     assert "Explore NixOS configurations" in result.stdout
 
 
-def test_explore_config_no_arguments():
+def test_explore_config_no_arguments() -> None:
     """Test that explore-config with no arguments shows help."""
     script_path = Path(__file__).parent.parent / "explore-config"
     result = subprocess.run(
@@ -39,7 +39,7 @@ def test_explore_config_no_arguments():
     assert "Explore NixOS configurations" in result.stdout
 
 
-def test_explore_config_missing_hostname():
+def test_explore_config_missing_hostname() -> None:
     """Test that explore-config with missing hostname shows help."""
     script_path = Path(__file__).parent.parent / "explore-config"
     result = subprocess.run(
@@ -52,7 +52,7 @@ def test_explore_config_missing_hostname():
     assert "no configuration found" in result.stderr.lower()
 
 
-def test_explore_config_nonexistent_host():
+def test_explore_config_nonexistent_host() -> None:
     """Test that explore-config handles non-existent host gracefully."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -67,7 +67,7 @@ def test_explore_config_nonexistent_host():
     assert "no configuration found" in result.stderr.lower()
 
 
-def test_explore_config_raw_flag_requires_option_path():
+def test_explore_config_raw_flag_requires_option_path() -> None:
     """Test that --raw flag requires a specific option_path."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -82,7 +82,7 @@ def test_explore_config_raw_flag_requires_option_path():
     assert "--raw flag requires" in result.stderr.lower()
 
 
-def test_explore_config_existing_host_summary():
+def test_explore_config_existing_host_summary() -> None:
     """Test that explore-config shows summary for existing host."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -100,7 +100,7 @@ def test_explore_config_existing_host_summary():
     # If nix eval fails, still returns 0 for summary mode
 
 
-def test_explore_config_specific_option():
+def test_explore_config_specific_option() -> None:
     """Test that explore-config can query a specific option."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -119,7 +119,7 @@ def test_explore_config_specific_option():
         assert "Nix evaluation failed" in result.stderr or "not found" in result.stderr.lower()
 
 
-def test_explore_config_raw_mode():
+def test_explore_config_raw_mode() -> None:
     """Test that explore-config --raw outputs raw JSON."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -139,7 +139,7 @@ def test_explore_config_raw_mode():
         assert "Nix evaluation failed" in result.stderr
 
 
-def test_explore_config_show_warnings():
+def test_explore_config_show_warnings() -> None:
     """Test that explore-config --show-warnings displays warnings."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -154,7 +154,7 @@ def test_explore_config_show_warnings():
     assert result.returncode in [0, 1]  # 0 for success, 1 for eval failure
 
 
-def test_explore_config_verbose_mode():
+def test_explore_config_verbose_mode() -> None:
     """Test that explore-config --verbose provides detailed output."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -172,7 +172,7 @@ def test_explore_config_verbose_mode():
     # If eval fails, that's okay - we just test it handles gracefully
 
 
-def test_explore_config_invalid_option_path():
+def test_explore_config_invalid_option_path() -> None:
     """Test that explore-config handles invalid option paths."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -188,7 +188,7 @@ def test_explore_config_invalid_option_path():
         assert "Nix evaluation failed" in result.stderr
 
 
-def test_explore_config_multiple_options():
+def test_explore_config_multiple_options() -> None:
     """Test querying multiple different options."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -212,7 +212,7 @@ def test_explore_config_multiple_options():
         assert result.returncode in [0, 1]
 
 
-def test_explore_config_executable():
+def test_explore_config_executable() -> None:
     """Test that explore-config is executable directly."""
     script_path = Path(__file__).parent.parent / "explore-config"
 
@@ -227,7 +227,7 @@ def test_explore_config_executable():
     assert "Usage:" in result.stdout
 
 
-def test_explore_config_help_message_content():
+def test_explore_config_help_message_content() -> None:
     """Test that explore-config help message contains expected content."""
     script_path = Path(__file__).parent.parent / "explore-config"
 
@@ -246,7 +246,7 @@ def test_explore_config_help_message_content():
     assert "Examples:" in result.stdout
 
 
-def test_explore_config_summary_mode_completes():
+def test_explore_config_summary_mode_completes() -> None:
     """Test that summary mode completes without requiring option_path."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -263,7 +263,7 @@ def test_explore_config_summary_mode_completes():
     assert result.returncode in [0, 1, 124]  # 124 is timeout
 
 
-def test_explore_config_raw_mode_json_format():
+def test_explore_config_raw_mode_json_format() -> None:
     """Test that --raw mode outputs valid JSON when successful."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -288,7 +288,7 @@ def test_explore_config_raw_mode_json_format():
             pass  # Raw mode might not always be strict JSON
 
 
-def test_explore_config_host_directory_check():
+def test_explore_config_host_directory_check() -> None:
     """Test that explore-config validates host directory exists."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -300,7 +300,7 @@ def test_explore_config_host_directory_check():
 
 
 
-def test_explore_config_shows_clear_error_for_bad_host():
+def test_explore_config_shows_clear_error_for_bad_host() -> None:
     """Test that explore-config shows clear error for invalid host."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -315,7 +315,7 @@ def test_explore_config_shows_clear_error_for_bad_host():
     assert "not found" in result.stderr.lower() or "No configuration" in result.stderr
 
 
-def test_explore_config_verbosity_levels():
+def test_explore_config_verbosity_levels() -> None:
     """Test that explore-config supports different verbosity levels."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent
@@ -343,7 +343,7 @@ def test_explore_config_verbosity_levels():
     assert result2.returncode in [0, 1]
 
 
-def test_explore_config_examples_work():
+def test_explore_config_examples_work() -> None:
     """Test that examples from help message work."""
     script_path = Path(__file__).parent.parent / "explore-config"
     repo_root = Path(__file__).parent.parent.parent

@@ -14,14 +14,14 @@ import sys
 from pathlib import Path
 
 
-def test_attic_push_script_exists():
+def test_attic_push_script_exists() -> None:
     """Test that the attic-push script exists and is executable."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_attic_push_help():
+def test_attic_push_help() -> None:
     """Test that attic-push --help works and returns 0."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -34,7 +34,7 @@ def test_attic_push_help():
     assert "Push Nix store" in result.stdout
 
 
-def test_attic_push_help_short():
+def test_attic_push_help_short() -> None:
     """Test that attic-push -h works."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -47,7 +47,7 @@ def test_attic_push_help_short():
     assert "Push Nix store" in result.stdout
 
 
-def test_attic_push_no_arguments_shows_help():
+def test_attic_push_no_arguments_shows_help() -> None:
     """Test that attic-push without arguments shows help."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -62,7 +62,7 @@ def test_attic_push_no_arguments_shows_help():
     assert "Push Nix store" in result.stdout
 
 
-def test_attic_push_local_flag():
+def test_attic_push_local_flag() -> None:
     """Test that attic-push accepts --local flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -80,7 +80,7 @@ def test_attic_push_local_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_from_host_flag():
+def test_attic_push_from_host_flag() -> None:
     """Test that attic-push accepts --from-host flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -96,7 +96,7 @@ def test_attic_push_from_host_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_to_host_flag():
+def test_attic_push_to_host_flag() -> None:
     """Test that attic-push accepts --to-host flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -112,7 +112,7 @@ def test_attic_push_to_host_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_force_flag():
+def test_attic_push_force_flag() -> None:
     """Test that attic-push accepts --force flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -128,7 +128,7 @@ def test_attic_push_force_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_no_confirm_flag():
+def test_attic_push_no_confirm_flag() -> None:
     """Test that attic-push accepts --no-confirm flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -144,7 +144,7 @@ def test_attic_push_no_confirm_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_executable():
+def test_attic_push_executable() -> None:
     """Test that attic-push is executable directly."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -157,7 +157,7 @@ def test_attic_push_executable():
     assert "Push Nix store" in result.stdout
 
 
-def test_attic_push_help_message_content():
+def test_attic_push_help_message_content() -> None:
     """Test that attic-push help contains expected content."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -176,7 +176,7 @@ def test_attic_push_help_message_content():
     assert "--no-confirm" in result.stdout
 
 
-def test_attic_push_script_structure():
+def test_attic_push_script_structure() -> None:
     """Test that attic-push has proper Python script structure."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     script_content = script_path.read_text()
@@ -195,7 +195,7 @@ def test_attic_push_script_structure():
     assert "--help" in script_content
 
 
-def test_attic_push_uses_uwu_module():
+def test_attic_push_uses_uwu_module() -> None:
     """Test that attic-push imports and uses uwu module."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     script_content = script_path.read_text()
@@ -207,7 +207,7 @@ def test_attic_push_uses_uwu_module():
     assert "uwu.info" in script_content or "uwu.error" in script_content
 
 
-def test_attic_push_uses_click():
+def test_attic_push_uses_click() -> None:
     """Test that attic-push uses Click for CLI parsing."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     script_content = script_path.read_text()
@@ -217,7 +217,7 @@ def test_attic_push_uses_click():
     assert "@click.option" in script_content or "@click.command" in script_content
 
 
-def test_attic_push_type_hints():
+def test_attic_push_type_hints() -> None:
     """Test that attic-push has type hints."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     script_content = script_path.read_text()
@@ -227,7 +227,7 @@ def test_attic_push_type_hints():
     # Note: This is a basic check - mypy would do a better job
 
 
-def test_attic_push_has_main_guard():
+def test_attic_push_has_main_guard() -> None:
     """Test that attic-push has proper main guard."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     script_content = script_path.read_text()
@@ -237,7 +237,7 @@ def test_attic_push_has_main_guard():
     assert "main()" in script_content
 
 
-def test_attic_push_has_local_option():
+def test_attic_push_has_local_option() -> None:
     """Test that attic-push has --local option."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     result = subprocess.run(
@@ -252,7 +252,7 @@ def test_attic_push_has_local_option():
     assert "-l" in result.stdout
 
 
-def test_attic_push_short_force_flag():
+def test_attic_push_short_force_flag() -> None:
     """Test that attic-push accepts -f as short form of --force."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -268,7 +268,7 @@ def test_attic_push_short_force_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_short_no_confirm_flag():
+def test_attic_push_short_no_confirm_flag() -> None:
     """Test that attic-push accepts -n as short form of --no-confirm."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -284,7 +284,7 @@ def test_attic_push_short_no_confirm_flag():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_to_cache_option():
+def test_attic_push_to_cache_option() -> None:
     """Test that attic-push accepts --to-cache option."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent
@@ -300,7 +300,7 @@ def test_attic_push_to_cache_option():
     assert "Usage:" not in result.stdout or "error" not in result.stdout.lower()
 
 
-def test_attic_push_from_port_option():
+def test_attic_push_from_port_option() -> None:
     """Test that attic-push accepts --from-port option."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-push"
     repo_root = Path(__file__).parent.parent.parent

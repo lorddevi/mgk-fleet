@@ -14,14 +14,14 @@ import sys
 from pathlib import Path
 
 
-def test_attic_fetch_client_keys_script_exists():
+def test_attic_fetch_client_keys_script_exists() -> None:
     """Test that the attic-fetch-client-keys script exists and is executable."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_attic_fetch_client_keys_help():
+def test_attic_fetch_client_keys_help() -> None:
     """Test that attic-fetch-client-keys --help works and returns 0."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -35,7 +35,7 @@ def test_attic_fetch_client_keys_help():
     assert "hostname" in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_help_short():
+def test_attic_fetch_client_keys_help_short() -> None:
     """Test that attic-fetch-client-keys -h works."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -48,7 +48,7 @@ def test_attic_fetch_client_keys_help_short():
     assert "Fetch client keys" in result.stdout
 
 
-def test_attic_fetch_client_keys_no_arguments():
+def test_attic_fetch_client_keys_no_arguments() -> None:
     """Test that attic-fetch-client-keys without arguments shows help."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -62,7 +62,7 @@ def test_attic_fetch_client_keys_no_arguments():
     assert "Usage:" in result.stdout or "hostname" in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_missing_hostname():
+def test_attic_fetch_client_keys_missing_hostname() -> None:
     """Test that attic-fetch-client-keys validates hostname is required."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -76,7 +76,7 @@ def test_attic_fetch_client_keys_missing_hostname():
     assert "Usage:" in result.stdout or "hostname" in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_executable():
+def test_attic_fetch_client_keys_executable() -> None:
     """Test that attic-fetch-client-keys is executable directly."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -89,7 +89,7 @@ def test_attic_fetch_client_keys_executable():
     assert "Fetch client keys" in result.stdout
 
 
-def test_attic_fetch_client_keys_force_flag():
+def test_attic_fetch_client_keys_force_flag() -> None:
     """Test that attic-fetch-client-keys accepts --force flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     repo_root = Path(__file__).parent.parent.parent
@@ -108,7 +108,7 @@ def test_attic_fetch_client_keys_force_flag():
     assert "Usage:" not in result.stdout or "hostname" not in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_address_flag():
+def test_attic_fetch_client_keys_address_flag() -> None:
     """Test that attic-fetch-client-keys accepts --address flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     repo_root = Path(__file__).parent.parent.parent
@@ -127,7 +127,7 @@ def test_attic_fetch_client_keys_address_flag():
     assert "Usage:" not in result.stdout or "hostname" not in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_help_message_content():
+def test_attic_fetch_client_keys_help_message_content() -> None:
     """Test that attic-fetch-client-keys help contains expected content."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     result = subprocess.run(
@@ -144,7 +144,7 @@ def test_attic_fetch_client_keys_help_message_content():
     assert "hostname" in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_verbose_mode():
+def test_attic_fetch_client_keys_verbose_mode() -> None:
     """Test that attic-fetch-client-keys accepts verbose flags."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     repo_root = Path(__file__).parent.parent.parent
@@ -161,7 +161,7 @@ def test_attic_fetch_client_keys_verbose_mode():
     assert "Usage:" not in result.stdout or "hostname" not in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_silent_mode():
+def test_attic_fetch_client_keys_silent_mode() -> None:
     """Test that attic-fetch-client-keys accepts silent flag."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     repo_root = Path(__file__).parent.parent.parent
@@ -178,7 +178,7 @@ def test_attic_fetch_client_keys_silent_mode():
     assert "Usage:" not in result.stdout or "hostname" not in result.stdout.lower()
 
 
-def test_attic_fetch_client_keys_script_structure():
+def test_attic_fetch_client_keys_script_structure() -> None:
     """Test that attic-fetch-client-keys has proper Python script structure."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     script_content = script_path.read_text()
@@ -200,7 +200,7 @@ def test_attic_fetch_client_keys_script_structure():
     assert "hostname" in script_content.lower()
 
 
-def test_attic_fetch_client_keys_uses_uwu_module():
+def test_attic_fetch_client_keys_uses_uwu_module() -> None:
     """Test that attic-fetch-client-keys imports and uses uwu module."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     script_content = script_path.read_text()
@@ -212,7 +212,7 @@ def test_attic_fetch_client_keys_uses_uwu_module():
     assert "uwu.info" in script_content or "uwu.error" in script_content
 
 
-def test_attic_fetch_client_keys_uses_click():
+def test_attic_fetch_client_keys_uses_click() -> None:
     """Test that attic-fetch-client-keys uses Click for CLI parsing."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     script_content = script_path.read_text()
@@ -223,7 +223,7 @@ def test_attic_fetch_client_keys_uses_click():
     assert "@click.argument" in script_content
 
 
-def test_attic_fetch_client_keys_type_hints():
+def test_attic_fetch_client_keys_type_hints() -> None:
     """Test that attic-fetch-client-keys has type hints."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     script_content = script_path.read_text()
@@ -233,7 +233,7 @@ def test_attic_fetch_client_keys_type_hints():
     # Note: This is a basic check - mypy would do a better job
 
 
-def test_attic_fetch_client_keys_has_main_guard():
+def test_attic_fetch_client_keys_has_main_guard() -> None:
     """Test that attic-fetch-client-keys has proper main guard."""
     script_path = Path(__file__).parent.parent.parent / "bin" / "attic-fetch-client-keys"
     script_content = script_path.read_text()

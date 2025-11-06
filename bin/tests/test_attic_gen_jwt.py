@@ -5,17 +5,18 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch, MagicMock
 
 
-def test_attic_gen_jwt_script_exists():
+def test_attic_gen_jwt_script_exists() -> None:
     """Test that the attic-gen-jwt script exists and is executable."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_attic_gen_jwt_help():
+def test_attic_gen_jwt_help() -> None:
     """Test that attic-gen-jwt --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     result = subprocess.run(
@@ -28,7 +29,7 @@ def test_attic_gen_jwt_help():
     assert "Generate JWT secret for attic server" in result.stdout
 
 
-def test_attic_gen_jwt_no_arguments():
+def test_attic_gen_jwt_no_arguments() -> None:
     """Test that attic-gen-jwt with no arguments shows help (not error)."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     result = subprocess.run(
@@ -43,7 +44,7 @@ def test_attic_gen_jwt_no_arguments():
     assert "Error" not in result.stderr
 
 
-def test_attic_gen_jwt_nonexistent_host():
+def test_attic_gen_jwt_nonexistent_host() -> None:
     """Test that attic-gen-jwt rejects non-existent host."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -59,7 +60,7 @@ def test_attic_gen_jwt_nonexistent_host():
     assert "Host directory" in result.stderr or "not found" in result.stderr
 
 
-def test_attic_gen_jwt_force_flag():
+def test_attic_gen_jwt_force_flag() -> None:
     """Test that attic-gen-jwt --force works."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -78,7 +79,7 @@ def test_attic_gen_jwt_force_flag():
     assert "Missing argument" not in result.stdout
 
 
-def test_attic_gen_jwt_executable():
+def test_attic_gen_jwt_executable() -> None:
     """Test that attic-gen-jwt is executable directly."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
 
@@ -93,7 +94,7 @@ def test_attic_gen_jwt_executable():
     assert "Generate JWT secret" in result.stdout
 
 
-def test_attic_gen_jwt_help_message_content():
+def test_attic_gen_jwt_help_message_content() -> None:
     """Test that help message contains expected content."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
 
@@ -111,7 +112,7 @@ def test_attic_gen_jwt_help_message_content():
     assert "--help" in result.stdout
 
 
-def test_attic_gen_jwt_validates_host_directory():
+def test_attic_gen_jwt_validates_host_directory() -> None:
     """Test that attic-gen-jwt validates host configuration exists."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -130,7 +131,7 @@ def test_attic_gen_jwt_validates_host_directory():
     assert "not found" in result.stderr
 
 
-def test_attic_gen_jwt_script_structure():
+def test_attic_gen_jwt_script_structure() -> None:
     """Test that script has expected structure and imports."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     content = script_path.read_text()
@@ -149,7 +150,7 @@ def test_attic_gen_jwt_script_structure():
     assert "genrsa" in content
 
 
-def test_attic_gen_jwt_with_real_host():
+def test_attic_gen_jwt_with_real_host() -> None:
     """Test attic-gen-jwt with a real host configuration."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -186,7 +187,7 @@ def test_attic_gen_jwt_with_real_host():
 
 
 @patch('subprocess.run')
-def test_attic_gen_jwt_writes_file(mock_run):
+def test_attic_gen_jwt_writes_file(mock_run: Any) -> None:
     """Test that attic-gen-jwt writes the JWT file."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -206,7 +207,7 @@ def test_attic_gen_jwt_writes_file(mock_run):
     assert result.returncode == 0 or result.returncode == 1  # May fail if test-host doesn't exist
 
 
-def test_attic_gen_jwt_short_force():
+def test_attic_gen_jwt_short_force() -> None:
     """Test that -f short option works (short form of --force)."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -226,7 +227,7 @@ def test_attic_gen_jwt_short_force():
     assert "Missing" not in result.stderr
 
 
-def test_attic_gen_jwt_force_vs_prompt():
+def test_attic_gen_jwt_force_vs_prompt() -> None:
     """Test that --force flag prevents prompting."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
     repo_root = Path(__file__).parent.parent.parent
@@ -246,7 +247,7 @@ def test_attic_gen_jwt_force_vs_prompt():
     assert "Missing" not in result.stderr
 
 
-def test_attic_gen_jwt_with_temp_directory():
+def test_attic_gen_jwt_with_temp_directory() -> None:
     """Test attic-gen-jwt with isolated temp directory."""
     script_path = Path(__file__).parent.parent / "attic-gen-jwt"
 

@@ -7,14 +7,14 @@ import tempfile
 from pathlib import Path
 
 
-def test_test_build_script_exists():
+def test_test_build_script_exists() -> None:
     """Test that the test-build script exists and is executable."""
     script_path = Path(__file__).parent.parent / "test-build"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_test_build_help():
+def test_test_build_help() -> None:
     """Test that test-build --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "test-build"
     result = subprocess.run(
@@ -26,7 +26,7 @@ def test_test_build_help():
     assert "Test build NixOS configuration" in result.stdout
 
 
-def test_test_build_no_arguments():
+def test_test_build_no_arguments() -> None:
     """Test that test-build with no arguments shows help (no error)."""
     script_path = Path(__file__).parent.parent / "test-build"
     result = subprocess.run(
@@ -39,7 +39,7 @@ def test_test_build_no_arguments():
     assert "list-hosts -a" in result.stdout
 
 
-def test_test_build_nonexistent_host():
+def test_test_build_nonexistent_host() -> None:
     """Test that non-existent host directory returns error."""
     # Use repo root, not temp dir
     repo_root = Path(__file__).parent.parent.parent
@@ -57,7 +57,7 @@ def test_test_build_nonexistent_host():
     assert "Available configurations" in result.stdout
 
 
-def test_test_build_shows_available_configs():
+def test_test_build_shows_available_configs() -> None:
     """Test that error message lists available configurations."""
     script_path = Path(__file__).parent.parent / "test-build"
     result = subprocess.run(
@@ -71,7 +71,7 @@ def test_test_build_shows_available_configs():
     assert "nixos-01" in result.stdout or "nix-cache" in result.stdout
 
 
-def test_test_build_verbose_mode():
+def test_test_build_verbose_mode() -> None:
     """Test that test-build --verbose shows detailed output."""
     script_path = Path(__file__).parent.parent / "test-build"
     repo_root = Path(__file__).parent.parent.parent
@@ -89,7 +89,7 @@ def test_test_build_verbose_mode():
     assert "Available configurations" in result.stdout
 
 
-def test_test_build_invalid_hostname():
+def test_test_build_invalid_hostname() -> None:
     """Test that test-build rejects invalid hostnames."""
     script_path = Path(__file__).parent.parent / "test-build"
     repo_root = Path(__file__).parent.parent.parent
@@ -107,7 +107,7 @@ def test_test_build_invalid_hostname():
     assert "alphanumeric" in result.stderr
 
 
-def test_test_build_trace_option():
+def test_test_build_trace_option() -> None:
     """Test that test-build --trace is accepted (even if build fails)."""
     script_path = Path(__file__).parent.parent / "test-build"
     repo_root = Path(__file__).parent.parent.parent

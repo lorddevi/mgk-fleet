@@ -2,8 +2,8 @@
 
 **Target Audience:** LLMs and developers writing Python code for the MGK Fleet project
 
-**Version:** 1.0
-**Last Updated:** 2025-11-05
+**Version:** 2.0
+**Last Updated:** 2025-11-06
 
 ---
 
@@ -178,15 +178,17 @@ def main(hostname: str | None, ...) -> None:
 
 ## UWU Output System
 
-The **UWU module** (`uwu.py`) is used for all user-facing output (status messages, progress, errors).
+The **UWU module** (`lib/python/uwu/uwu.py`) is used for all user-facing output (status messages, progress, errors, warnings).
 
 ### When to Use UWU vs click.echo
 
 **Use UWU for:**
 - Status messages during script execution
 - Progress indicators
-- Error messages
-- Debug information
+- Error messages (level 1)
+- Warning messages (level 0) ⚠️
+- Info messages (level 2)
+- Debug information (level 3)
 - Any user-facing feedback
 
 **Use click.echo for:**
@@ -198,20 +200,30 @@ The **UWU module** (`uwu.py`) is used for all user-facing output (status message
 ```python
 import uwu
 
-# Error messages (level 1) - goes to stderr
+# WARNING messages (level 0) - goes to stderr, ⚠️ emoji, yellow color
+uwu.warn("This action will modify system configuration")
+
+# Error messages (level 1) - goes to stderr, ❌ emoji, red color
 uwu.error("Configuration file not found")
 
-# Info messages (level 2) - goes to stdout
+# Info messages (level 2) - goes to stdout, 👾 emoji, cyan color
 uwu.info("Processing 5 hosts...")
 
-# Debug messages (level 3) - only shown with verbose mode
+# Debug messages (level 3) - only shown with verbose mode, 🐛 emoji, green color
 uwu.debug("Checking directory existence")
 
 # Set verbosity
 uwu.set_verbose_level_3()   # Show all messages
-uwu.set_silent()            # Show only errors
-uwu.set_verbosity(2)        # Set specific level
+uwu.set_silent()            # Show only warnings and errors
+uwu.set_verbosity(2)        # Set specific level (0-3)
 ```
+
+**IMPORTANT LESSONS LEARNED:**
+- Always use `uwu.warn()` for warnings, not `uwu.error()` - they have different severity levels
+- Warnings (level 0) are shown even in silent mode
+- Errors (level 1) are the minimum level for failure conditions
+- Info (level 2) is the default verbosity level
+- Debug (level 3) is only for verbose mode
 
 ### UWU Usage Pattern
 
@@ -241,18 +253,31 @@ def main(verbose: bool, silent: bool) -> None:
 
 ### Script Location
 
-**All Python scripts are in the `py-bin/` directory:**
+**All Python scripts are in the `bin/` directory:**
 
 ```
-py-bin/
-├── gen-machine-id      # Executable script
-├── list-hosts          # Executable script
-├── test-build          # Executable script
-├── uwu.py             # Shared output module (not executable)
-└── tests/             # Test directory
+bin/
+├── attic-push              # Executable script
+├── attic-fetch-client-keys # Executable script
+├── day0-deploy             # Executable script
+├── explore-config          # Executable script
+├── gen-machine-id          # Executable script
+├── list-hosts              # Executable script
+├── test-build              # Executable script
+├── vbox-admin              # Executable script
+└── tests/                  # Test directory
+    ├── test_attic_push.py
+    ├── test_attic_fetch_client_keys.py
+    ├── test_day0_deploy.py
+    ├── test_explore_config.py
     ├── test_gen_machine_id.py
     ├── test_list_hosts.py
-    └── test_test_build.py
+    ├── test_test_build.py
+    ├── test_vbox_admin.py
+    └── conftest.py         # Pytest configuration
+
+lib/python/uwu/
+└── uwu.py                 # Shared output module (imported by scripts)
 ```
 
 ### Executable Scripts
@@ -260,9 +285,8 @@ py-bin/
 **Make scripts executable:**
 
 ```bash
-chmod +x py-bin/gen-machine-id
-chmod +x py-bin/list-hosts
-chmod +x py-bin/test-build
+chmod +x bin/*
+chmod +x bin/tests/*
 ```
 
 **Shebang line (required):**
@@ -271,6 +295,27 @@ chmod +x py-bin/test-build
 #!/usr/bin/env python3
 """Script description."""
 # ... code ...
+```
+
+**Importing UWU Module:**
+
+```python
+# Since uwu.py is in lib/python/uwu/, scripts can import it directly
+import uwu
+```
+
+**Conftest.py for Test Path Configuration:**
+
+Tests need this file to set up the Python path:
+
+```python
+# bin/tests/conftest.py
+import sys
+from pathlib import Path
+
+# Add bin parent directory to path so scripts can import uwu
+bin_dir = Path(__file__).parent.parent
+sys.path.insert(0, str(bin_dir))
 ```
 
 ---
@@ -357,13 +402,19 @@ def save_machine_id(path: Path, data: str) -> None:
 
 ### Test Location
 
-**Tests in `py-bin/tests/`, one file per script:**
+**Tests in `bin/tests/`, one file per script:**
 
 ```
-py-bin/tests/
-├── test_gen_machine_id.py   # Tests for gen-machine-id
-├── test_list_hosts.py       # Tests for list-hosts
-└── test_test_build.py       # Tests for test-build
+bin/tests/
+├── test_attic_push.py          # Tests for attic-push
+├── test_attic_fetch_client_keys.py  # Tests for attic-fetch-client-keys
+├── test_day0_deploy.py         # Tests for day0-deploy
+├── test_explore_config.py      # Tests for explore-config
+├── test_gen_machine_id.py      # Tests for gen-machine-id
+├── test_list_hosts.py          # Tests for list-hosts
+├── test_test_build.py          # Tests for test-build
+├── test_vbox_admin.py          # Tests for vbox-admin
+└── conftest.py                 # Pytest path configuration
 ```
 
 ### Testing Pattern: Subprocess Testing
@@ -374,29 +425,38 @@ py-bin/tests/
 import subprocess
 from pathlib import Path
 
-def test_script_help():
+def test_script_help() -> None:
     """Test that --help works."""
-    script_path = Path(__file__).parent.parent / "script-name"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "script-name"
     result = subprocess.run(
         ["python", str(script_path), "--help"],
         capture_output=True,
-        text=True
+        text=True,
+        timeout=5
     )
     assert result.returncode == 0
     assert "Usage:" in result.stdout
     assert "Description" in result.stdout
 
-def test_script_with_arguments():
+def test_script_with_arguments() -> None:
     """Test script functionality."""
-    script_path = Path(__file__).parent.parent / "script-name"
+    script_path = Path(__file__).parent.parent.parent / "bin" / "script-name"
     result = subprocess.run(
         ["python", str(script_path), "test-arg"],
         capture_output=True,
-        text=True
+        text=True,
+        timeout=5
     )
     assert result.returncode == 0
     assert "Success" in result.stdout
 ```
+
+**CRITICAL LESSONS LEARNED:**
+- All test functions MUST have `-> None` return type annotation (for mypy --strict)
+- Use `Path(__file__).parent.parent.parent` to reach repository root from tests
+- Always set a timeout (e.g., `timeout=5`) to prevent hanging tests
+- Click-based scripts exit with code 0 when showing help (not an error)
+- Path: `tests/file.py` → parent (tests/) → parent (bin/) → parent (project root)
 
 ### Test Coverage Requirements
 
@@ -564,6 +624,15 @@ def main(hostname: str | None) -> None:
 @click.option("--verbose", ...)  # Missing short form
 ```
 
+**CRITICAL STANDARDS:**
+- Always use **hyphenated** format: `--no-confirm` not `--noconfirm`
+- Common patterns:
+  - `-f, --force` - Force operations
+  - `-v, --verbose` - Verbose output
+  - `-s, --silent` - Silent mode
+  - `-n, --no-confirm` - Skip confirmations
+  - `-h, --help` - Show help (auto-provided by Click)
+
 ### Conflicting Options
 
 **Validate mutually exclusive options:**
@@ -574,6 +643,33 @@ def main(verbose: bool, quiet: bool) -> None:
         uwu.error("Cannot use both --verbose and --quiet")
         sys.exit(1)
 ```
+
+### Auto-Discovery with Fallback Patterns
+
+**When auto-discovering values, always provide sensible defaults:**
+
+```python
+# Example: Auto-discover SSH port with fallback
+def discover_ssh_port(hostname: str) -> int:
+    """Try to discover SSH port, fallback to default."""
+    try:
+        # Try to discover via config
+        port = run_explore_config(hostname, "services.ssh.port")
+        if port:
+            return int(port)
+    except Exception:
+        pass
+
+    # Fallback to default
+    uwu.warn(f"Could not discover SSH port for {hostname}, using default 42042")
+    return 42042
+```
+
+**Best practices:**
+- Try to auto-discover first
+- If discovery fails, warn the user and use default
+- Don't fail - provide the fallback value
+- Document what the default is and why
 
 ---
 
@@ -624,6 +720,129 @@ Usage:
     gen-machine-id --force <hostname>
 """
 ```
+
+### Help Text Standards
+
+**Be generic, not specific to implementation details:**
+
+```python
+# ✅ GOOD - Generic
+@click.command()
+def main() -> None:
+    """Deploy NixOS configurations to hosts.
+
+    This command deploys configuration changes to specified hosts.
+    """
+
+# ❌ BAD - Too specific
+@click.command()
+def main() -> None:
+    """Deploy NixOS configuration to bare metal host.
+
+    This command deploys to bare metal infrastructure only.
+    """
+```
+
+**Why this matters:**
+- Keeps help text relevant even if implementation changes
+- Don't hardcode specific deployment targets (bare metal, VM, etc.)
+- Focus on what the command does, not how it does it
+- Makes scripts more flexible and maintainable
+
+---
+
+## Interactive vs Non-Interactive Modes
+
+### The --no-confirm Standard
+
+**All destructive or important operations should support `--no-confirm` (or `-n`):**
+
+```python
+@click.option(
+    "-n",
+    "--no-confirm",
+    is_flag=True,
+    help="Skip all confirmation prompts (use with extreme caution!)"
+)
+def main(no_confirm: bool, ...) -> None:
+    """Perform a destructive operation."""
+    if not no_confirm:
+        if not click.confirm("This will overwrite existing data. Continue?"):
+            uwu.info("Aborted.")
+            sys.exit(0)
+
+    # Proceed with operation
+```
+
+**Key principles:**
+- The flag name is always `--no-confirm` (hyphenated)
+- Use `-n` as the short form (consistent across all scripts)
+- Provide helpful warning in help text
+- When used, skip ALL confirmation prompts (not just one)
+- Default behavior should be to prompt for destructive operations
+
+### Auto-Discovery + Confirmation Bypass
+
+**When auto-discovering values, `--no-confirm` should bypass the prompt:**
+
+```python
+def main(from_host: str, to_host: str, no_confirm: bool) -> None:
+    # Auto-discover SSH port
+    from_port = discover_ssh_port(from_host)
+    if from_port != 42042:  # If not default
+        if no_confirm:
+            uwu.info(f"Using auto-discovered port {from_port}")
+        else:
+            if not click.confirm(f"Use SSH port {from_port} for {from_host}?"):
+                from_port = click.prompt("Enter SSH port", type=int, default=42042)
+
+    # Rest of logic...
+```
+
+**Pattern:**
+1. Try to auto-discover the value
+2. If different from default, prompt user (unless `--no-confirm`)
+3. With `--no-confirm`, use the discovered value without prompting
+4. This makes automation easier while keeping safety for interactive use
+
+### JSON Parsing from External Commands
+
+**When parsing JSON from explore-config or other commands:**
+
+```python
+import json
+import subprocess
+
+def run_explore_config(hostname: str, option_path: str) -> str:
+    """Run explore-config and return the option value."""
+    script_dir = Path(__file__).parent
+    repo_root = script_dir.parent
+    script_path = repo_root / "bin" / "explore-config"
+
+    result = subprocess.run(
+        ["python", str(script_path), "--raw", option_path, hostname],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        timeout=10
+    )
+
+    if result.returncode != 0:
+        raise RuntimeError(f"explore-config failed: {result.stderr}")
+
+    try:
+        data = json.loads(result.stdout)
+        return data.get("value", "")
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Invalid JSON from explore-config: {e}")
+```
+
+**Critical lessons:**
+- Always set timeout on subprocess.run
+- Check returncode before parsing JSON
+- Wrap JSON parsing in try-except
+- Provide meaningful error messages
+- Pass cwd=repo_root to ensure commands run from correct location
 
 ---
 
@@ -847,39 +1066,46 @@ def test_gen_machine_id_force_option():
 ### Running Tests
 
 ```bash
-# All tests
-python3 -m pytest tests/ -v
+# All tests (from bin/tests/)
+python -m pytest -v
 
-# Specific script
-python3 -m pytest tests/test_gen_machine_id.py -v
+# Specific test file
+python -m pytest test_gen_machine_id.py -v
 
 # With coverage
-python3 -m pytest tests/ --cov=. -v
+python -m pytest --cov=../../ -v
+
+# Run from project root
+python -m pytest bin/tests/ -v
 ```
 
 ### Type Checking
 
 ```bash
 # Single script
-python3 -m mypy --strict gen-machine-id
+python -m mypy --strict bin/gen-machine-id
 
-# Multiple scripts (run separately)
-python3 -m mypy --strict gen-machine-id
-python3 -m mypy --strict list-hosts
-python3 -m mypy --strict test-build
+# Test files (all must pass)
+python -m mypy --strict bin/tests/test_*.py
+
+# All Python files
+python -m mypy --strict bin/ lib/python/
 ```
 
 ### Common Commands
 
 ```bash
 # Make executable
-chmod +x py-bin/*
+chmod +x bin/*
 
 # Run script with help
-./gen-machine-id --help
+./bin/gen-machine-id --help
 
 # Test raw output
-./list-hosts -a --raw
+./bin/list-hosts -a --raw
+
+# Run all tests
+cd bin/tests && python -m pytest -v
 ```
 
 ---
@@ -888,16 +1114,46 @@ chmod +x py-bin/*
 
 When writing Python code for this project:
 
-1. **Type EVERYTHING** - mypy --strict must pass
-2. **Use Click** for CLI with `context_settings` and `-h/--help`
-3. **Use UWU** for all user output (not print statements)
-4. **Test EVERYTHING** - comprehensive pytest tests
-5. **Validate early** - check inputs before processing
-6. **Document clearly** - Google-style docstrings
-7. **Both short & long** - all options need both forms
-8. **Show help by default** - when required args missing
+### MANDATORY Requirements
 
-**Template for new scripts:**
+1. **Type EVERYTHING** - mypy --strict must pass with zero errors
+   - All functions: `def func() -> None:`
+   - All variables with type hints where helpful
+   - Test functions: `def test_name() -> None:`
+
+2. **Use Click** for CLI with proper patterns:
+   - `context_settings=dict(help_option_names=["-h", "--help"])`
+   - All options need BOTH short and long forms
+   - Use hyphenated format: `--no-confirm` NOT `--noconfirm`
+
+3. **Use UWU** for all user output (not print statements):
+   - `uwu.error()` for errors (level 1, stderr)
+   - `uwu.warn()` for warnings (level 0, stderr)
+   - `uwu.info()` for info messages (level 2, stdout)
+   - `uwu.debug()` for debug (level 3, only verbose)
+
+4. **Test EVERYTHING** - comprehensive pytest tests:
+   - Subprocess testing pattern
+   - `timeout=5` on all subprocess.run calls
+   - Path calculation: `Path(__file__).parent.parent.parent / "bin" / "script"`
+
+5. **Validate early** - check inputs before processing
+
+6. **Document clearly** - Google-style docstrings
+
+7. **Auto-discovery with fallbacks** - try to discover, use sensible defaults
+
+### CRITICAL Standards
+
+- **Directory structure:** Scripts in `bin/`, UWU in `lib/python/uwu/uwu.py`
+- **Help text:** Be generic ("to hosts" not "to bare metal")
+- **--no-confirm:** Always hyphenated, short form `-n`, skip ALL prompts
+- **Click behavior:** Shows help and exits 0 (not error) when missing args
+- **Type annotations:** Even test functions need `-> None`
+- **Path handling:** Use pathlib.Path, not strings
+- **Exit codes:** 0 = success, 1 = error, user cancellation = 0
+
+### Template for New Scripts
 
 ```python
 #!/usr/bin/env python3
@@ -919,7 +1175,8 @@ def helper_function() -> None:
 @click.command(context_settings=dict(help_option_names=["-h", "--help"]))
 @click.argument("required_arg", required=False)
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
-def main(required_arg: str | None, verbose: bool) -> None:
+@click.option("-n", "--no-confirm", is_flag=True, help="Skip confirmations")
+def main(required_arg: str | None, verbose: bool, no_confirm: bool) -> None:
     """What this command does.
 
     Examples:
@@ -941,4 +1198,15 @@ if __name__ == "__main__":
     main()
 ```
 
-**Remember: This project prioritizes type safety, user experience, and comprehensive testing over speed of development.**
+### Anti-Patterns to AVOID
+
+❌ `print()` for output (use uwu functions)
+❌ Missing type annotations (mypy --strict will fail)
+❌ `--noconfirm` without hyphen (must be `--no-confirm`)
+❌ Only `--verbose` without `-v` short form
+❌ Failing on auto-discovery (should warn and use fallback)
+❌ Ignoring user cancellations (exit 0, not 1)
+❌ Hardcoding "bare metal" in help text
+❌ Tests without `-> None` annotation
+
+**Remember: This project prioritizes type safety, user experience, comprehensive testing, and automation friendliness over speed of development.**

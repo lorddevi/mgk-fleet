@@ -7,14 +7,14 @@ import tempfile
 from pathlib import Path
 
 
-def test_list_hosts_script_exists():
+def test_list_hosts_script_exists() -> None:
     """Test that the list-hosts script exists and is executable."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     assert script_path.exists()
     assert os.access(script_path, os.X_OK)
 
 
-def test_list_hosts_help():
+def test_list_hosts_help() -> None:
     """Test that list-hosts --help works and returns 0."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     result = subprocess.run(
@@ -27,7 +27,7 @@ def test_list_hosts_help():
     assert "List available hosts" in result.stdout
 
 
-def test_list_hosts_without_all_flag():
+def test_list_hosts_without_all_flag() -> None:
     """Test that list-hosts without --all flag shows help."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     result = subprocess.run(
@@ -40,7 +40,7 @@ def test_list_hosts_without_all_flag():
     assert "List available hosts" in result.stdout
 
 
-def test_list_hosts_lists_hosts():
+def test_list_hosts_lists_hosts() -> None:
     """Test that list-hosts --all lists available hosts."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -58,7 +58,7 @@ def test_list_hosts_lists_hosts():
     assert "nixos-01" in result.stdout or "test-host" in result.stdout
 
 
-def test_list_hosts_quiet_mode():
+def test_list_hosts_quiet_mode() -> None:
     """Test that list-hosts --quiet outputs only host names."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -79,7 +79,7 @@ def test_list_hosts_quiet_mode():
         assert not line.startswith("["), "Should not have emoji in quiet mode"
 
 
-def test_list_hosts_raw_json_mode():
+def test_list_hosts_raw_json_mode() -> None:
     """Test that list-hosts --raw outputs JSON array."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -101,7 +101,7 @@ def test_list_hosts_raw_json_mode():
         assert isinstance(host, str)
 
 
-def test_list_hosts_exclude_option():
+def test_list_hosts_exclude_option() -> None:
     """Test that list-hosts --exclude filters out hosts."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -119,7 +119,7 @@ def test_list_hosts_exclude_option():
     assert "nixos-01" in result.stdout or "nix-cache" in result.stdout
 
 
-def test_list_hosts_multiple_excludes():
+def test_list_hosts_multiple_excludes() -> None:
     """Test that list-hosts can exclude multiple patterns."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -136,7 +136,7 @@ def test_list_hosts_multiple_excludes():
     assert "nix-cache" not in result.stdout
 
 
-def test_list_hosts_verbose_mode():
+def test_list_hosts_verbose_mode() -> None:
     """Test that list-hosts --verbose provides debug output."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -152,7 +152,7 @@ def test_list_hosts_verbose_mode():
     assert "Found" in result.stdout
 
 
-def test_list_hosts_exclude_multiple_patterns():
+def test_list_hosts_exclude_multiple_patterns() -> None:
     """Test that list-hosts can exclude hosts with multiple patterns."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
@@ -189,7 +189,7 @@ def test_list_hosts_exclude_multiple_patterns():
                 shutil.rmtree(host_dir)
 
 
-def test_list_hosts_raw_with_exclude():
+def test_list_hosts_raw_with_exclude() -> None:
     """Test that list-hosts --raw works with --exclude."""
     script_path = Path(__file__).parent.parent / "list-hosts"
     repo_root = Path(__file__).parent.parent.parent
