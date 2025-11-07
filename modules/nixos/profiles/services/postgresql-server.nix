@@ -4,7 +4,8 @@
   # Enable the PostgreSQL service
   services.postgresql = {
     enable = true;
-    package = pkgs.postgresql-16;
+    enableTCPIP = true;
+    package = pkgs.postgresql_16;
   };
 
   # Configure PostgreSQL for production use
@@ -23,7 +24,7 @@
     checkpoint_completion_target = 0.9;
 
     # Logging
-    logging_collector = on;
+    logging_collector = true;
     log_directory = "log";
     log_filename = "postgresql-%Y-%m-%d_%H%M%S.log";
     log_min_duration_statement = 1000;  # Log queries taking longer than 1 second
@@ -34,21 +35,4 @@
 
   # Ensure PostgreSQL port is open in firewall
   networking.firewall.allowedTCPPorts = [ 5432 ];
-
-  # Create a dedicated user for Attic
-  services.postgresql.ensureUsers = [
-    {
-      name = "attic";
-      ensurePermissions = {
-        "DATABASE \"attic\"" = "ALL PRIVILEGES";
-      };
-    }
-  ];
-
-  # Ensure the attic database exists
-  services.postgresql.ensureDatabases = [ "attic" ];
-
-  # PostgreSQL needs to start before Attic
-  systemd.services.atticd.wants = [ "postgresql.service" ];
-  systemd.services.atticd.after = [ "postgresql.service" ];
 }

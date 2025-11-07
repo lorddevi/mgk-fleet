@@ -71,10 +71,10 @@ in
       # Listen on all interfaces on port 8080.
       listen = "[::]:8080";
       # Configure the database backend.
-      database = {
-        type = "sqlite";
-        path = "/var/lib/atticd/atticd.db";
-      };
+      #database = {
+      #  type = "sqlite";
+      #  path = "/var/lib/atticd/atticd.db";
+      #};
 
       # Configure the storage backend.
       storage = {

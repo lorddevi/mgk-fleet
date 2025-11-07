@@ -89,12 +89,17 @@ So that I can choose the most reliable backend to fix the database connection po
   - [x] Subtask 3.1: Research PostgreSQL server NixOS integration
   - [x] Subtask 3.2: Design PostgreSQL service profile for nix-cache host
     - Created: `modules/nixos/profiles/services/postgresql-server.nix`
-    - Configures PostgreSQL 16 with production settings
-    - Creates dedicated 'attic' user and database
+    - Configures PostgreSQL 16 with production settings (connections, memory, logging)
     - Opens port 5432 in firewall
+    - **UPDATED:** Added `enableTCPIP = true` for network access
   - [x] Subtask 3.3: Add PostgreSQL to nixos-01 for testing
     - Added to: `hosts/nixos-01/default.nix` for day-0 deployment test
-  - [ ] Subtask 3.4: Integrate PostgreSQL into nix-cache role and configure Attic
+    - ✅ Build tested successfully - profile is clean and generic
+  - [x] Subtask 3.4: Integrate PostgreSQL into nix-cache role and configure Attic
+    - Added postgresql-server.nix import to nix-cache.nix role
+    - Configured PostgreSQL user/database: `attic` with `ensureDBOwnership = true`
+    - Configured Attic database URL: `postgres://attic@localhost:5432/attic`
+    - **READY FOR TESTING**
   - [ ] Subtask 3.5: Test PostgreSQL database with Attic server
 
 ### Alternative Evaluation: Chunking Configuration

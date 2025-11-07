@@ -23,6 +23,15 @@
     ./disk.nix
   ];
 
+  #services.postgresql = {
+  #  enableTCPIP = true;
+  #  initialScript = pkgs.writeText "backend-initScript" ''
+  #    CREATE ROLE atticd WITH LOGIN PASSWORD 'atticd' CREATEDB;
+  #    CREATE DATABASE atticd;
+  #    ALTER DATABASE atticd OWNER TO atticd;
+  #  '';
+  #};
+
   # --- Host-specific Networking ---
   # Provide the specific values for the network profile module.
   mgk.networking = {
@@ -36,10 +45,10 @@
   # --- Home Manager ---
   # Enable home-manager and tell it which users to manage.
   # The actual configuration for each user is imported from the modules directory.
-  home-manager.users = {
-    ld = import ../../modules/home-manager/ld/default.nix;
-    root = import ../../modules/home-manager/root/default.nix;
-  };
+  #home-manager.users = {
+  #  ld = import ../../modules/home-manager/ld/default.nix;
+  #  root = import ../../modules/home-manager/root/default.nix;
+  #};
 
   # --- System Settings ---
   boot.loader.grub.device = "nodev";
@@ -53,4 +62,9 @@
 
   # Set the machine-id from a local file.
   environment.etc."machine-id".text = builtins.readFile ./secrets/machine-id;
+
+  environment.systemPackages = with pkgs; [
+    attic-server
+    attic-client
+  ];
 }
