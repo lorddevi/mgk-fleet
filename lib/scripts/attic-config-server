@@ -129,8 +129,12 @@ _create_token() {
     if [[ ! -f "$_TOKEN_PATH" ]]; then
         _log "Admin token not found. Generating new token..."
         local __TOKEN
-        __TOKEN=$(ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64=$(cut -d= -f2 < /etc/attic/atticd.env) \
-            atticadm -f "$_CHECKED_CONFIG_FILE" make-token --sub "$_TOKEN_SUBJECT" --validity "10y" \
+        # Properly source the environment file to get the RS256 secret
+        set -a
+        # shellcheck disable=SC1091
+        source /etc/attic/atticd.env
+        set +a
+        __TOKEN=$(atticadm -f "$_CHECKED_CONFIG_FILE" make-token --sub "$_TOKEN_SUBJECT" --validity "10y" \
             --pull "*" --push "*" --delete "*" --create-cache "*" \
             --configure-cache "*" --configure-cache-retention "*" --destroy-cache "*")
         echo "$__TOKEN" > "$_TOKEN_PATH"

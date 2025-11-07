@@ -30,9 +30,14 @@
   # Configure Attic to use PostgreSQL database
   services.atticd.settings = {
     database = {
-      url = "postgres://atticd:atticd@localhost:5432/atticd";
-      #url = "postgresql://atticd:atticd@%2Frun%2Fpostgresql/atticd";
+      #url = "postgres://atticd:atticd@localhost:5432/atticd";
+      url = "postgresql://atticd:atticd@%2Frun%2Fpostgresql/atticd";
       #url = "postgresql:///run/postgresql/atticd";
     };
   };
+
+  # Ensure PostgreSQL starts before Atticd to avoid race conditions
+  # Use .target instead of .service for more robust dependency handling
+  systemd.services.atticd.wants = [ "postgresql.target" ];
+  systemd.services.atticd.after = [ "postgresql.target" ];
 }
