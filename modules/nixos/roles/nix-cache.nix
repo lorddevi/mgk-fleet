@@ -31,8 +31,8 @@
   services.atticd.settings = {
     database = {
       #url = "postgres://atticd:atticd@localhost:5432/atticd";
-      url = "postgresql://atticd:atticd@%2Frun%2Fpostgresql/atticd";
-      #url = "postgresql:///run/postgresql/atticd";
+      #url = "postgresql://atticd:atticd@%2Frun%2Fpostgresql/atticd";
+      url = "postgresql:///run/postgresql/atticd";
     };
   };
 
