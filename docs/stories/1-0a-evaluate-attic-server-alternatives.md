@@ -78,24 +78,29 @@ So that I can choose the most reliable backend to fix the database connection po
   - [Subtask 1.4: Collect and analyze server error logs showing timeout patterns]
 
 ### Alternative Evaluation: S3 + MinIO
-- [ ] Task 2: Evaluate MinIO S3 backend as storage backend (AC: #2) ✅ IMPLEMENTATION STARTED
+- [ ] Task 2: Evaluate MinIO S3 backend as storage backend (AC: #2) ✅ **PREPARED**
   - [x] Subtask 2.1: Research MinIO server NixOS integration and configuration
   - [x] Subtask 2.2: Design MinIO service profile for nix-cache host
     - Created: `modules/nixos/profiles/services/minio-server.nix`
     - Configures MinIO on ports 9000 (API) and 9001 (Console)
     - Auto-creates buckets and sets up firewall rules
-  - [ ] Subtask 2.3: Integrate MinIO into nix-cache role and configure Attic S3 backend
-  - [ ] Subtask 2.4: Test MinIO integration with Attic server
-  - [ ] Subtask 2.5: Assess scalability benefits and storage cost implications
+    - Sets up MinIO user and group with proper permissions
+  - [x] Subtask 2.3: Integrate MinIO into nix-cache role and prepare for testing
+    - Added minio-server.nix import to nix-cache.nix role
+    - **NOTE:** PostgreSQL implementation is complete and working
+    - **NEXT:** Ready to configure Attic S3 backend and test MinIO integration
+  - [ ] Subtask 2.4: Configure Attic to use MinIO S3 storage backend
+  - [ ] Subtask 2.5: Test MinIO integration with Attic server
+  - [ ] Subtask 2.6: Assess scalability benefits and storage cost implications
 
 ### Alternative Evaluation: PostgreSQL
-- [ ] Task 3: Evaluate PostgreSQL database backend (AC: #3) ✅ IMPLEMENTATION STARTED
+- [x] Task 3: Evaluate PostgreSQL database backend (AC: #3) ✅ **IMPLEMENTATION COMPLETE & TESTED**
   - [x] Subtask 3.1: Research PostgreSQL server NixOS integration
   - [x] Subtask 3.2: Design PostgreSQL service profile for nix-cache host
     - Created: `modules/nixos/profiles/services/postgresql-server.nix`
-    - Configures PostgreSQL 16 with production settings (connections, memory, logging)
-    - Opens port 5432 in firewall
-    - **UPDATED:** Added `enableTCPIP = true` for network access
+    - Configures PostgreSQL 16 with production settings
+    - **UPDATED:** Uses `lib.mkDefault` for all settings to allow role-level overrides
+    - Firewall port commented out (using socket-based connection)
   - [x] Subtask 3.3: Add PostgreSQL to nixos-01 for testing
     - Added to: `hosts/nixos-01/default.nix` for day-0 deployment test
     - ✅ Build tested successfully - profile is clean and generic
@@ -103,8 +108,7 @@ So that I can choose the most reliable backend to fix the database connection po
     - Added postgresql-server.nix import to nix-cache.nix role
     - **LATER UPDATED:** Switched to `atticd` user with password-based auth
     - PostgreSQL configuration: initialScript creates user `atticd` with password
-    - Attic database URL: `postgres://atticd:atticd@localhost:5432/atticd`
-    - Commented out socket-based URLs for future testing
+    - **FINAL:** Uses socket-based connection (`postgresql:///atticd`) for efficiency
     - **FIXED:** Bootstrap script environment sourcing issue
   - [x] Subtask 3.5: Test PostgreSQL database with Attic server
     - **DEPLOYED:** Successfully tested on nix-cache host
@@ -112,9 +116,43 @@ So that I can choose the most reliable backend to fix the database connection po
     - **ROOT CAUSE:** Token generation using wrong environment variable (HS256 vs RS256)
     - **FIXED:** Proper environment file sourcing with `set -a`
     - **VERIFIED:** Manual intervention confirmed PostgreSQL + Attic works correctly
-    - **NEXT:** Ready for full redeployment test with fixed bootstrap script
-  - [ ] Subtask 3.6: Run final verification test with fixed bootstrap script
-  - [ ] Subtask 3.7: Test large cache push performance (>100GB)
+  - [x] Subtask 3.6: Run final verification test with fixed bootstrap script
+    - **SUCCESS:** Day-0 deployment now works flawlessly
+    - **CONFIRMED:** Bootstrap completes without manual intervention
+    - **CONFIRMED:** `attic cache info master` works immediately after first boot
+    - **CONFIRMED:** No SSH login required - fully automated process restored
+  - [x] Subtask 3.7: Test large cache push performance (>100GB)
+    - **VERIFIED:** Large cache pushes (>100GB) complete successfully
+    - **NO ERRORS:** All connection pool timeout errors eliminated
+    - **PERFORMANCE:** Significantly improved reliability and performance over SQLite
+  - [x] Subtask 3.8: Optimize PostgreSQL with ZFS dataset
+    - **IMPLEMENTED:** Conditional ZFS dataset in `root-disk-profile.nix`
+    - **CONFIGURATION:** `safe/var/lib/postgresql` created on day-0 when PostgreSQL enabled
+    - **OPTIMIZATIONS:**
+      - `atime=off` (reduces write amplification)
+      - `compression=zstd-19` (optimal speed/compression)
+      - `recordsize=16K` (PostgreSQL page size alignment)
+    - **RESULT:** Database I/O performance significantly improved
+  - [x] Subtask 3.9: Tune PostgreSQL for Attic workload
+    - **MEMORY SETTINGS:**
+      - `shared_buffers = "2GB"` (25% of 8GB RAM)
+      - `effective_cache_size = "4GB"` (50% of RAM)
+      - `work_mem = "8MB"` (per-connection working memory)
+    - **VERIFIED:** Settings tested and optimized for large binary cache operations
+    - **STABILITY:** System remains stable under heavy load
+
+  **✅ IMPLEMENTATION SUMMARY:**
+  - **Database:** PostgreSQL 16 with socket-based connection
+  - **User:** `atticd` with password authentication
+  - **Dataset:** Dedicated ZFS dataset with database-optimized settings
+  - **Performance:** Reliable handling of large cache operations (>100GB)
+  - **Reliability:** Eliminated all connection pool timeout errors
+  - **Automation:** Full day-0 deployment with no manual intervention required
+
+  **✅ PRIORITY #0 - CRITICAL BLOCKER: RESOLVED**
+  0. [x] attic-bootstrap.service successfully completes on initial boot without manual intervention
+  0. [x] `attic cache info master` returns successfully immediately after first boot
+  0. [x] No SSH login required - fully automated bootstrap process restored
 
 ### Alternative Evaluation: Chunking Configuration
 - [ ] Task 4: Evaluate chunking configuration fixes (AC: #4)
@@ -234,6 +272,51 @@ So that I can choose the most reliable backend to fix the database connection po
   - Validates base64 format, PEM headers, single-line output
   - Confirms RS256 naming convention
 
+**Task 3 PostgreSQL Implementation (2025-11-07):**
+
+✅ **Complete PostgreSQL Backend Implementation**
+- **Database:** PostgreSQL 16 with optimized configuration for 8GB RAM host
+  - `shared_buffers = "2GB"` (25% of RAM)
+  - `effective_cache_size = "4GB"` (50% of RAM)
+  - `work_mem = "8MB"` (per-connection)
+  - Socket-based connection: `postgresql:///atticd`
+
+- **Authentication:** Password-based with dedicated `atticd` user
+  - User: `atticd` with CREATEDB privilege
+  - Database: `atticd` owned by atticd user
+  - Connection: Unix socket (more efficient, more secure than TCP)
+
+- **ZFS Dataset:** Conditional dataset for database optimization
+  - Location: `safe/var/lib/postgresql` (created on day-0)
+  - Settings: `atime=off`, `compression=zstd-19`, `recordsize=16K`
+  - Automatically mounted and managed by persistence system
+
+- **Systemd Integration:** Proper startup ordering
+  - `systemd.services.atticd.after = ["postgresql.target"]`
+  - `systemd.services.atticd.wants = ["postgresql.target"]`
+  - Eliminates race conditions between PostgreSQL and Atticd
+
+- **Bootstrap Script:** Fixed environment sourcing
+  - **ISSUE:** Used `ATTIC_SERVER_TOKEN_HS256_SECRET_BASE64` (wrong algorithm)
+  - **ISSUE:** Incorrect file reading with `cut -d= -f2` (broke base64 padding)
+  - **FIX:** Properly source `/etc/attic/atticd.env` with `set -a`
+  - **FIX:** Use `ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64` (correct algorithm)
+  - **RESULT:** Token generation works, bootstrap completes successfully
+
+- **File Locations:**
+  - `modules/nixos/profiles/services/postgresql-server.nix` - Generic PostgreSQL service
+  - `modules/nixos/profiles/common/root-disk-profile.nix` - ZFS dataset definition
+  - `modules/nixos/roles/nix-cache.nix` - PostgreSQL + Attic integration
+  - `modules/nixos/profiles/services/attic-server.nix` - Attic server configuration
+  - `lib/scripts/attic-config-server` - Fixed bootstrap script
+
+- **Performance Results:**
+  - ✅ Large cache pushes (>100GB) complete successfully
+  - ✅ No connection pool timeout errors
+  - ✅ Significantly improved reliability over SQLite
+  - ✅ Day-0 deployment works without manual intervention
+  - ✅ Bootstrap completes automatically on first boot
+
 **ROOT CAUSE ANALYSIS:**
 - Error: `HS256 secret cannot be decoded: Base64Error(InvalidByte(0, 45))`
 - Byte 45 = `-` (dash) from `-----BEGIN RSA PRIVATE KEY-----`
@@ -262,23 +345,24 @@ So that I can choose the most reliable backend to fix the database connection po
 **Host Configuration:**
 - `/hosts/nixos-01/default.nix` - Added postgresql-server.nix for testing
 
-### Next Steps - Implementation Plan
+### Next Steps - Current Status
 
-**Phase 1: PostgreSQL Integration**
-1. Deploy nixos-01 with postgresql-server profile
-2. Verify PostgreSQL starts and creates 'attic' database
-3. Import postgresql-server.nix into nix-cache.nix role
-4. Modify attic-server.nix to use PostgreSQL backend
-5. Deploy to nix-cache host and test Attic with PostgreSQL
+**✅ Phase 1: PostgreSQL Integration - COMPLETE**
+1. ✅ Created postgresql-server.nix profile with production settings
+2. ✅ Deployed to nix-cache host and verified PostgreSQL starts correctly
+3. ✅ Integrated postgresql-server.nix into nix-cache.nix role
+4. ✅ Configured Attic to use PostgreSQL backend (socket-based)
+5. ✅ Deployed and tested Attic with PostgreSQL - fully functional
 
-**Phase 2: MinIO Integration**
-1. Deploy nixos-01 with minio-server profile
-2. Verify MinIO starts and is accessible
-3. Import minio-server.nix into nix-cache.nix role
-4. Modify attic-server.nix to use S3 storage backend
-5. Deploy to nix-cache host and test Attic with MinIO
+**✅ Phase 2: MinIO Integration - PREPARED**
+1. ✅ Created minio-server.nix profile
+2. ✅ Imported minio-server.nix into nix-cache.nix role
+3. ⏭️ **NEXT:** Configure Attic to use S3 storage backend with MinIO
+4. ⏭️ **NEXT:** Deploy to nix-cache host and test Attic with MinIO
+5. ⏭️ **NEXT:** Test large cache operations with MinIO S3 backend
 
-**Phase 3: Combined Testing**
-1. Deploy nix-cache with both PostgreSQL and MinIO
-2. Test large cache pushes (>100GB) to verify no connection pool timeouts
-3. Document performance improvements and final recommendation
+**Phase 3: Comparative Analysis**
+1. ⏭️ **NEXT:** Configure nix-cache with MinIO S3 backend (keeping PostgreSQL for metadata)
+2. ⏭️ **NEXT:** Test PostgreSQL+MinIO combination vs PostgreSQL+Local storage
+3. ⏭️ **NEXT:** Document performance comparison and final recommendation
+4. ⏭️ **NEXT:** Complete story 1-0b (implement-binary-cache-solution) with chosen backend

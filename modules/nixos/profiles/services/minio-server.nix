@@ -1,76 +1,38 @@
-{ config, pkgs, lib, hostName, ... }:
+{ config, lib, inputs, pkgs, hostName, ... }:
 
 let
-  # MinIO configuration
-  minioConfig = {
-    address = ":9000";
-    consoleAddress = ":9001";
-  };
+  # Path to MinIO secrets directory
+  # Follows pattern: hosts/<hostname>/secrets/<service>/
+  # Use a relative path so it reads from the local git repo, not the Nix store
+  minioSecretsDir = ../../../../hosts/${hostName}/secrets/minio;
+
+  # Read and parse the credentials file
+  minioCredentials = lib.splitString "\n" (builtins.readFile "${minioSecretsDir}/root-credentials");
+  minioAccessKey = lib.removePrefix "MINIO_ROOT_USER=" (lib.elemAt minioCredentials 0);
+  minioSecretKey = lib.removePrefix "MINIO_ROOT_SECRET=" (lib.elemAt minioCredentials 1);
 in
 {
-  # Install MinIO
-  environment.systemPackages = with pkgs; [ minio ];
-
-  # MinIO service
-  systemd.services.minio = {
-    description = "MinIO Object Storage Server";
-    after = [ "network.target" ];
-    wantedBy = [ "multi-user.target" ];
-
-    serviceConfig = {
-      Type = "simple";
-      User = "minio";
-      Group = "minio";
-      ExecStart = "${pkgs.minio}/bin/minio server --config-dir /etc/minio ${lib.escapeShellArgs minioConfig.address} /var/lib/minio/data";
-      ExecStartPre = "${pkgs.minio}/bin/minio server --config-dir /etc/minio --create-bucket ${lib.escapeShellArgs minioConfig.address} /var/lib/minio/data";
-      ExecStop = "${pkgs.coreutils}/bin/kill -SIGINT $MAINPID";
-      Restart = "on-failure";
-      RestartSec = 5;
-      StandardOutput = "journal";
-      StandardError = "journal";
-      SyslogIdentifier = "minio";
-      # Increase file descriptor limit for MinIO
-      LimitNOFILE = 65536;
-    };
-
-    # Create necessary directories with correct permissions
-    preStart = ''
-      mkdir -p /var/lib/minio/data
-      mkdir -p /etc/minio
-      chmod 755 /var/lib/minio
-      chmod 755 /etc/minio
-    '';
+  # Enable the MinIO service
+  # Using deprecated accessKey/secretKey to work with git repo secrets
+  # The newer rootCredentialsFile requires file existence at build time
+  services.minio = {
+    enable = true;
+    listenAddress = ":9000";
+    consoleAddress = ":9001";
+    region = "uwutumno";
+    browser = false;  # Disable web UI as requested
+    accessKey = minioAccessKey;
+    secretKey = minioSecretKey;
+    dataDir = [ "/var/lib/minio/data" ];
   };
 
-  # Create minio user and group
-  users.users.minio = {
-    isSystemUser = true;
-    group = "minio";
-    home = "/var/lib/minio";
-    createHome = true;
-  };
-  users.groups.minio = {};
+  # Create tmpfiles rules
+  systemd.tmpfiles.rules = [
+    "d /var/lib/minio/data 0755 minio minio -"
+  ];
 
-  # Open MinIO ports in firewall
-  networking.firewall.allowedTCPPorts = [ 9000 9001 ];
-
-  # MinIO needs to start before Attic
-  systemd.services.atticd.wants = [ "minio.service" ];
-  systemd.services.atticd.after = [ "minio.service" ];
-
-  # Generate MinIO environment file with credentials
-  environment.etc."minio/minio.env" = {
-    text = ''
-      # MinIO Root User (for initial setup)
-      MINIO_ROOT_USER=${config.networking.hostName}-admin
-      # Generate a random password
-      MINIO_ROOT_PASSWORD=${pkgs.writeScript "minio-password" ''
-        #!/bin/sh
-        openssl rand -base64 32
-      ''}
-    '';
-    mode = "0400";
-    user = "minio";
-    group = "minio";
-  };
+  # Install MinIO client for bucket management
+  environment.systemPackages = with pkgs; [
+    minio-client
+  ];
 }

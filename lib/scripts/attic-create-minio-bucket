@@ -8,8 +8,8 @@
 set -euo pipefail
 
 # Determine the MinIO credentials
-# Read from the root-credentials file
-CREDENTIALS_FILE="${ATTIC_ROOT_CREDENTIALS_FILE:-/root/.minio/root-credentials}"
+# Read from the standard MinIO credentials file location
+CREDENTIALS_FILE="${ATTIC_ROOT_CREDENTIALS_FILE:-/etc/minio/credentials}"
 if [ ! -f "$CREDENTIALS_FILE" ]; then
     echo "Error: MinIO credentials file not found at $CREDENTIALS_FILE" >&2
     echo "Please set ATTIC_ROOT_CREDENTIALS_FILE environment variable" >&2

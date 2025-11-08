@@ -1,14 +1,23 @@
 # /modules/nixos/roles/nix-cache.nix
 #
 # This role defines the identity of a machine as a Nix Binary Cache server.
-#{ pkgs, ... }:
+# Also Note, this postgresql settings are based upon 8GB of RAM.
+{ inputs, pkgs, lib, ... }:
 
-{
-  inputs,
-  pkgs,
-  ...
-}:
+let
+  # MinIO S3 configuration for Attic
+  minioSecretsDir = ../../../hosts/nix-cache/secrets/minio;
+  minioCredentials = lib.splitString "\n" (builtins.readFile "${minioSecretsDir}/root-credentials");
+  minioAccessKey = lib.removePrefix "MINIO_ROOT_USER=" (lib.elemAt minioCredentials 0);
+  minioSecretKey = lib.removePrefix "MINIO_ROOT_SECRET=" (lib.elemAt minioCredentials 1);
 
+  # Package the attic-create-minio-bucket script
+  attic-create-minio-bucket-pkg = pkgs.writeShellApplication {
+    name = "attic-create-minio-bucket";
+    runtimeInputs = with pkgs; [ coreutils minio-client ];
+    text = builtins.readFile ../../../lib/scripts/attic-create-minio-bucket;
+  };
+in
 {
   imports = [
     # Import the service profile that configures the attic daemon.
@@ -16,9 +25,18 @@
 
     # Import the PostgreSQL server profile for database backend
     ../profiles/services/postgresql-server.nix
+
+    # Import the Minio server profile for s3 backend
+    ../profiles/services/minio-server.nix
   ];
 
   ## Configure PostgreSQL for Attic
+  services.postgresql.settings = {
+    shared_buffers = "2GB";
+    effective_cache_size = "4GB";
+    work_mem = "8MB";
+  };
+
   services.postgresql = {
   initialScript = pkgs.writeText "backend-initScript" ''
     CREATE ROLE atticd WITH LOGIN PASSWORD 'atticd' CREATEDB;
@@ -26,18 +44,50 @@
     ALTER DATABASE atticd OWNER TO atticd;
   '';
   };
-  
-  # Configure Attic to use PostgreSQL database
+
+  # Override Attic defaults to use PostgreSQL + S3 with MinIO
   services.atticd.settings = {
+    # Override database to use PostgreSQL instead of SQLite
     database = {
-      #url = "postgres://atticd:atticd@localhost:5432/atticd";
-      #url = "postgresql://atticd:atticd@%2Frun%2Fpostgresql/atticd";
-      url = "postgresql:///run/postgresql/atticd";
+      url = "postgresql:///atticd";
+    };
+
+    # Override storage to use S3 with MinIO instead of local storage
+    storage = {
+      type = "s3";
+      region = "uwutumno";
+      bucket = "attic";
+      endpoint = "http://127.0.0.1:9000";
+      credentials = {
+        access_key_id = minioAccessKey;
+        secret_access_key = minioSecretKey;
+      };
     };
   };
 
-  # Ensure PostgreSQL starts before Atticd to avoid race conditions
-  # Use .target instead of .service for more robust dependency handling
-  systemd.services.atticd.wants = [ "postgresql.target" ];
-  systemd.services.atticd.after = [ "postgresql.target" ];
+  # Define the one-shot service to create the MinIO bucket.
+  systemd.services.attic-create-bucket = {
+    description = "Create Attic bucket in MinIO";
+    script = "${attic-create-minio-bucket-pkg}/bin/attic-create-minio-bucket -v";
+    serviceConfig = {
+      Type = "oneshot";
+      # Only run if the bucket doesn't exist
+      ConditionPathExists = "!/var/lib/atticd/attic-bucket-created";
+    };
+    environment = {
+      ATTIC_ROOT_CREDENTIALS_FILE = "${minioSecretsDir}/root-credentials";
+    };
+    after = [ "network-online.target" "minio.service" ];
+    wants = [ "network-online.target" "minio.service" ];
+  };
+
+  # Enable the bucket creation service
+  systemd.targets.multi-user.wants = [ "attic-create-bucket.service" ];
+
+  # Ensure services start in correct order to avoid race conditions
+  # 1. PostgreSQL first (database)
+  # 2. MinIO second (S3 storage)
+  # 3. Atticd last (application)
+  systemd.services.atticd.wants = [ "postgresql.target" "minio.service" ];
+  systemd.services.atticd.after = [ "postgresql.target" "minio.service" ];
 }

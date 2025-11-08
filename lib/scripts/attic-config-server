@@ -104,7 +104,7 @@ _set_vars() {
     _SERVER_ENDPOINT="http://127.0.0.1:8080"
     _log "SERVER_ENDPOINT=${_SERVER_ENDPOINT}"
     
-    _CACHE_PRIORITY=1
+    _CACHE_PRIORITY=40
     _log "CACHE_PRIORITY=${_CACHE_PRIORITY}"
 
     # Dynamically find the config file used by the running atticd service.

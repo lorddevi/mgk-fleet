@@ -23,7 +23,7 @@ in
   };
 
   config = {
-    # Define the one-shot bootstrap service.
+    # Define the one-shot bootstrap service for Attic configuration.
     systemd.services.attic-bootstrap = {
       description = "Initial bootstrap for the Attic server";
       script = "${attic-config-server-pkg}/bin/attic-config-server -v";
@@ -31,7 +31,7 @@ in
           Type = "oneshot";
           # Only run if the admin token doesn't exist, using the new name format.
           ConditionPathExists = "!/persist/etc/attic/${hostName}_master_ld.token";
-          Environment = [ 
+          Environment = [
             "HOME=/root"
             "HOSTNAME=${hostName}"
           ];
@@ -66,18 +66,21 @@ in
     # Point the Attic daemon service to the environment file.
     services.atticd.environmentFile = "/etc/attic/atticd.env";
 
-    # Configure the server settings.
+    # Configure the server settings with sensible defaults
     services.atticd.settings = {
       # Listen on all interfaces on port 8080.
-      listen = "[::]:8080";
+      listen = lib.mkDefault "[::]:8080";
+
       # Configure the database backend.
-      #database = {
-      #  type = "sqlite";
-      #  path = "/var/lib/atticd/atticd.db";
-      #};
+      # Use SQLite by default (can be overridden in role files to use PostgreSQL)
+      database = lib.mkDefault {
+        type = "sqlite";
+        path = "/var/lib/atticd/atticd.db";
+      };
 
       # Configure the storage backend.
-      storage = {
+      # Use local storage by default (can be overridden in role files to use S3)
+      storage = lib.mkDefault {
         type = "local";
         path = "/var/lib/atticd";
       };

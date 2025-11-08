@@ -166,6 +166,18 @@ in
             "safe/var/lib"      = { type = "zfs_fs"; mountpoint = "/var/lib"; options.canmount = "noauto"; };
             "safe/var/db"       = { type = "zfs_fs"; mountpoint = "/var/db"; options.canmount = "noauto"; };
 
+            # PostgreSQL-specific dataset with optimized settings for database workloads
+            "safe/var/lib/postgresql" = lib.mkIf config.services.postgresql.enable {
+              type = "zfs_fs";
+              mountpoint = "/var/lib/postgresql";
+              options = {
+                canmount = "noauto";
+                atime = "off";        # Reduces write amplification for database files
+                compression = "zstd-19";  # Good balance of speed and compression
+                recordsize = "16K";   # Optimal for PostgreSQL page size alignment
+              };
+            };
+
             # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system/root"  = { type = "zfs_fs"; options.mountpoint = "none"; }; # This is now unmounted.
