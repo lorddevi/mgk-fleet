@@ -45,6 +45,18 @@ in
   '';
   };
 
+  # Create persistent MinIO credentials file
+  # Copy from git-stored secrets to persistent location
+  environment.etc."minio/credentials".text = builtins.readFile "${minioSecretsDir}/root-credentials";
+
+  # Link persistent credentials to runtime location
+  mgk.persistence.links = [
+    {
+      destination = "/etc/minio/credentials";
+      source = "/persist/etc/minio/credentials";
+    }
+  ];
+
   # Override Attic defaults to use PostgreSQL + S3 with MinIO
   services.atticd.settings = {
     # Override database to use PostgreSQL instead of SQLite
@@ -73,9 +85,6 @@ in
       Type = "oneshot";
       # Only run if the bucket doesn't exist
       ConditionPathExists = "!/var/lib/atticd/attic-bucket-created";
-    };
-    environment = {
-      ATTIC_ROOT_CREDENTIALS_FILE = "${minioSecretsDir}/root-credentials";
     };
     after = [ "network-online.target" "minio.service" ];
     wants = [ "network-online.target" "minio.service" ];
