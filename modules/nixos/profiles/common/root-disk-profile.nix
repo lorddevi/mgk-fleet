@@ -178,6 +178,18 @@ in
               };
             };
 
+            # S3 specific dataset with optimized settings for object storage
+            "safe/var/lib/minio" = lib.mkIf config.services.minio.enable {
+              type = "zfs_fs";
+              mountpoint = "/var/lib/minio";
+              options = {
+                canmount = "noauto";
+                atime = "off";        # Reduces write amplification for database files
+                compression = "zstd-19";  # Good balance of speed and compression
+                recordsize = "1M";
+              };
+            };
+
             # Ephemeral root datasets
             "system/blank" = { type = "zfs_fs"; options.mountpoint = "none"; };
             "system/root"  = { type = "zfs_fs"; options.mountpoint = "none"; }; # This is now unmounted.

@@ -12,27 +12,51 @@ let
   minioSecretKey = lib.removePrefix "MINIO_ROOT_SECRET=" (lib.elemAt minioCredentials 1);
 in
 {
-  # Enable the MinIO service
-  # Using deprecated accessKey/secretKey to work with git repo secrets
-  # The newer rootCredentialsFile requires file existence at build time
-  services.minio = {
-    enable = true;
-    listenAddress = ":9000";
-    consoleAddress = ":9001";
-    region = "uwutumno";
-    browser = false;  # Disable web UI as requested
-    accessKey = minioAccessKey;
-    secretKey = minioSecretKey;
-    dataDir = [ "/var/lib/minio/data" ];
+  options.mgk.services.minio.credentials = lib.mkOption {
+    type = lib.types.attrs;
+    default = {
+      accessKey = minioAccessKey;
+      secretKey = minioSecretKey;
+    };
+    description = "MinIO credentials parsed from secrets directory";
+    readOnly = true;
   };
 
-  # Create tmpfiles rules
-  systemd.tmpfiles.rules = [
-    "d /var/lib/minio/data 0755 minio minio -"
-  ];
+  config = {
+    # Enable the MinIO service
+    # Using deprecated accessKey/secretKey to work with git repo secrets
+    # The newer rootCredentialsFile requires file existence at build time
+    services.minio = {
+      enable = true;
+      listenAddress = ":9000";
+      consoleAddress = ":9001";
+      region = "uwutumno";
+      browser = false;
+      accessKey = minioAccessKey;
+      secretKey = minioSecretKey;
+      dataDir = [ "/var/lib/minio/data" ];
+    };
 
-  # Install MinIO client for bucket management
-  environment.systemPackages = with pkgs; [
-    minio-client
-  ];
+    # Create tmpfiles rules
+    systemd.tmpfiles.rules = [
+      "d /var/lib/minio/data 0755 minio minio -"
+    ];
+
+    # Install MinIO client for bucket management
+    environment.systemPackages = with pkgs; [
+      minio-client
+    ];
+
+    # Set up persistent credentials file
+    # This is needed for bucket creation scripts
+    environment.etc."minio/credentials".text = builtins.readFile "${minioSecretsDir}/root-credentials";
+
+    # Link persistent credentials to runtime location
+    #mgk.persistence.links = [
+    #  {
+    #    destination = "/etc/minio/credentials";
+    #    source = "/persist/etc/minio/credentials";
+    #  }
+    #];
+  };
 }

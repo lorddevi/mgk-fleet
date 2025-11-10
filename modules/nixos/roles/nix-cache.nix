@@ -2,20 +2,17 @@
 #
 # This role defines the identity of a machine as a Nix Binary Cache server.
 # Also Note, this postgresql settings are based upon 8GB of RAM.
-{ inputs, pkgs, lib, ... }:
+{ inputs, pkgs, lib, hostName, config, ... }:
 
 let
-  # MinIO S3 configuration for Attic
-  minioSecretsDir = ../../../hosts/nix-cache/secrets/minio;
-  minioCredentials = lib.splitString "\n" (builtins.readFile "${minioSecretsDir}/root-credentials");
-  minioAccessKey = lib.removePrefix "MINIO_ROOT_USER=" (lib.elemAt minioCredentials 0);
-  minioSecretKey = lib.removePrefix "MINIO_ROOT_SECRET=" (lib.elemAt minioCredentials 1);
+  # Get MinIO credentials from the minio-server profile
+  minioCredentials = config.mgk.services.minio.credentials;
 
   # Package the attic-create-minio-bucket script
   attic-create-minio-bucket-pkg = pkgs.writeShellApplication {
     name = "attic-create-minio-bucket";
-    runtimeInputs = with pkgs; [ coreutils minio-client ];
-    text = builtins.readFile ../../../lib/scripts/attic-create-minio-bucket;
+    runtimeInputs = with pkgs; [ coreutils glibc minio-client minio ];
+    text = builtins.readFile ../../../lib/systemd/bootstrap-one-shots/attic-create-minio-bucket;
   };
 in
 {
@@ -45,18 +42,6 @@ in
   '';
   };
 
-  # Create persistent MinIO credentials file
-  # Copy from git-stored secrets to persistent location
-  environment.etc."minio/credentials".text = builtins.readFile "${minioSecretsDir}/root-credentials";
-
-  # Link persistent credentials to runtime location
-  mgk.persistence.links = [
-    {
-      destination = "/etc/minio/credentials";
-      source = "/persist/etc/minio/credentials";
-    }
-  ];
-
   # Override Attic defaults to use PostgreSQL + S3 with MinIO
   services.atticd.settings = {
     # Override database to use PostgreSQL instead of SQLite
@@ -71,8 +56,8 @@ in
       bucket = "attic";
       endpoint = "http://127.0.0.1:9000";
       credentials = {
-        access_key_id = minioAccessKey;
-        secret_access_key = minioSecretKey;
+        access_key_id = minioCredentials.accessKey;
+        secret_access_key = minioCredentials.secretKey;
       };
     };
   };
@@ -80,11 +65,15 @@ in
   # Define the one-shot service to create the MinIO bucket.
   systemd.services.attic-create-bucket = {
     description = "Create Attic bucket in MinIO";
-    script = "${attic-create-minio-bucket-pkg}/bin/attic-create-minio-bucket -v";
     serviceConfig = {
       Type = "oneshot";
       # Only run if the bucket doesn't exist
-      ConditionPathExists = "!/var/lib/atticd/attic-bucket-created";
+      ConditionPathExists = "!/persist/etc/minio/attic-bucket-created";
+      # Set PATH to include minio-client, getent, grep, and other required tools
+      Environment = [
+        "PATH=${lib.makeBinPath [ pkgs.minio-client pkgs.unixtools.getent pkgs.gnugrep pkgs.coreutils ]}"
+      ];
+      ExecStart = "${attic-create-minio-bucket-pkg}/bin/attic-create-minio-bucket -v";
     };
     after = [ "network-online.target" "minio.service" ];
     wants = [ "network-online.target" "minio.service" ];

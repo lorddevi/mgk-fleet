@@ -3,7 +3,7 @@
     "iso_path": "C:\\Users\\LordDevi\\Downloads\\nixos-minimal-25.05.809873.9a094440e02a-x86_64-linux.iso",
     "bridge_adapter_name": "Marvell AQtion 10Gbit Network Adapter",
     "mac_address": "B0BA309BEDD0",
-    "pre_allocate": false,
+    "pre_allocate": true,
     "ram_mb": 8192,
     "cpus": 4,
     "vdi_size_mb": 30720,

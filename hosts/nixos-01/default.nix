@@ -13,14 +13,11 @@
     # This machine IS a common server.
     ../../modules/nixos/roles/common.nix
 
-    # This machine IS a binary cache server.
+    # This machine is a binary cache server.
     ../../modules/nixos/roles/nix-cache.nix
 
     # Enable VirtualBox Guest Additions for this VM.
     ../../modules/nixos/profiles/features/virtualbox-guest.nix
-
-    # PostgreSQL server profile for testing
-    ../../modules/nixos/profiles/services/postgresql-server.nix
 
     # Import the hardware-specific disk configuration for this host.
     ./disk.nix

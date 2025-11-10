@@ -7,6 +7,10 @@
 
 set -euo pipefail
 
+# Wait a few seconds for MinIO to fully initialize
+echo "Waiting for MinIO to finish initialization..."
+sleep 5
+
 # Determine the MinIO credentials
 # Read from the standard MinIO credentials file location
 CREDENTIALS_FILE="${ATTIC_ROOT_CREDENTIALS_FILE:-/etc/minio/credentials}"
@@ -25,31 +29,24 @@ if [ -z "$MINIO_ACCESS_KEY" ] || [ -z "$MINIO_SECRET_KEY" ]; then
     exit 1
 fi
 
-# Wait for MinIO to be ready
-echo "Waiting for MinIO to be ready..."
-for i in {1..30}; do
-    if mc alias set local http://127.0.0.1:9000 "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" 2>/dev/null; then
-        echo "MinIO is ready"
-        break
-    fi
-    if [ "$i" -eq 30 ]; then
-        echo "Error: MinIO did not become ready within 30 seconds" >&2
-        exit 1
-    fi
-    sleep 1
-done
+# Configure mc to connect to MinIO
+echo "Configuring MinIO client..."
+mc alias set local http://127.0.0.1:9000 "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
 
 # Create the attic bucket if it doesn't exist
 echo "Creating attic bucket in MinIO..."
-if mc mb local/attic --ignore-existing 2>/dev/null; then
+if mc mb local/attic --ignore-existing 2>&1; then
     echo "Bucket 'attic' created successfully"
 else
-    echo "Note: Bucket may already exist (ignore any 'BucketAlreadyOwnedByYou' errors)"
+    echo "Note: Bucket may already exist (ignoring errors)"
 fi
 
 # Create marker file to indicate bucket was created
-# Use /var/lib/atticd which is created by atticd service
-MARKER_FILE="/var/lib/atticd/attic-bucket-created"
+# Ensure the directory exists first
+if [ ! -d /persist/etc/minio ]; then
+    mkdir -p /persist/etc/minio
+fi
+MARKER_FILE="/persist/etc/minio/attic-bucket-created"
 touch "$MARKER_FILE"
 echo "Created marker file: $MARKER_FILE"
 

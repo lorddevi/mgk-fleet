@@ -1,18 +1,11 @@
-{
-  config,
-  pkgs,
-  lib,
-  inputs,
-  hostName,
-  ...
-}:
+{ config, pkgs, lib, inputs, hostName, ... }:
 
 let
   # Package the attic-config-server script, providing all its dependencies.
   attic-config-server-pkg = pkgs.writeShellApplication {
     name = "attic-config-server";
         runtimeInputs = with pkgs; [ coreutils gnugrep gawk curl attic-client attic-server ];
-    text = builtins.readFile ../../../../lib/scripts/attic-config-server;
+    text = builtins.readFile ../../../../lib/systemd/bootstrap-one-shots/attic-config-server;
   };
 in
 {

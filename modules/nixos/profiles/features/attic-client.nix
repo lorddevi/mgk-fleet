@@ -2,13 +2,7 @@
 #
 # This feature configures the host to use the local Attic cache server.
 
-{
-  config,
-  lib,
-  inputs,
-  pkgs,
-  ...
-}:
+{ config, lib, inputs, pkgs, ... }:
 
 let
   # TODO: This is hardcoded for now. In the future, this should be
