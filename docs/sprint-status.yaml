@@ -38,8 +38,8 @@ story_location: {project-root}/docs/stories
 development_status:
   # Epic 1: Foundation Stabilization (RESTRUCTURED)
   epic-1: contexted
-  1-0a-evaluate-attic-server-alternatives: in-progress
-  1-0b-implement-binary-cache-solution: backlog
+  1-0a-evaluate-attic-server-alternatives: done
+  1-0b-implement-binary-cache-solution: ready-for-dev
   1-1a-rename-project-directory: backlog
   1-1b-update-all-mgk-fleet-references-in-scripts: backlog
   1-1c-update-documentation-and-config-files: backlog

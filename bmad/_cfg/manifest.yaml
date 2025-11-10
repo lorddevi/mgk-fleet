@@ -1,12 +1,13 @@
 installation:
-  version: 6.0.0-alpha.6
-  installDate: '2025-11-06T08:21:00.966Z'
-  lastUpdated: '2025-11-06T08:21:00.966Z'
+  version: 6.0.0-alpha.7
+  installDate: '2025-11-10T04:03:15.848Z'
+  lastUpdated: '2025-11-10T04:03:15.848Z'
 modules:
   - core
   - bmb
   - bmm
   - cis
+  - core
 ides:
   - kilo
   - claude-code

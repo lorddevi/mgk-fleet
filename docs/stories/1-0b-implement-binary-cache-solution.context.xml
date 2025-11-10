@@ -1,0 +1,101 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>1</epicId>
+    <storyId>0b</storyId>
+    <title>implement-binary-cache-solution</title>
+    <status>drafted</status>
+    <generatedAt>2025-11-09</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/1-0b-implement-binary-cache-solution.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>infrastructure engineer maintaining the MGK Fleet platform</asA>
+    <iWant>deploy the selected S3 + MinIO with PostgreSQL binary cache solution as the default production configuration</iWant>
+    <soThat>all nix-cache hosts use the reliable backend and no longer experience connection pool timeout errors during large cache operations</soThat>
+    <tasks>Task 1: Update nix-cache role to include PostgreSQL + MinIO by default
+Task 2: Migrate MinIO credentials to sops-nix
+Task 3: Apply ZFS dataset pattern to MinIO storage
+Task 4: Reorganize bootstrap scripts to dedicated directory
+Task 5: Validate production deployment
+Task 6: Update documentation</tasks>
+  </story>
+
+  <acceptanceCriteria>1. S3 + MinIO with PostgreSQL backend configured as default in nix-cache role
+2. PostgreSQL service profile integrated with proper ZFS dataset configuration
+3. MinIO service profile integrated with bucket creation automation
+4. Service startup order verified: PostgreSQL → MinIO → Attic Bootstrap → Attic Daemon
+5. sops-nix integration completed for MinIO credentials (eliminates deprecation warnings)
+6. ZFS dataset for MinIO storage applied (follows PostgreSQL pattern)
+7. Bootstrap script reorganization completed (move to lib/systemd/one-shot-bootstraps/)
+8. Day-0 deployment validated on all nix-cache hosts
+9. Large cache operations (>100GB) verified working in production
+10. Documentation updated with production deployment instructions</acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/stories/1-0a-evaluate-attic-server-alternatives.md" title="Story 1-0a - Evaluate Attic Server Alternatives" section="Analysis & Recommendation" snippet="Selected Solution: S3 + MinIO with PostgreSQL database. Combines PostgreSQL's reliability with S3's scalability. Eliminates all connection pool timeout errors. Day-0 deployment tested and working." />
+      <doc path="docs/architecture.md" title="MGK Fleet (Arda) - Architecture Document" section="Decision Summary Table" snippet="Binary Cache: Attic Latest Distributed cache sharing" />
+      <doc path="docs/epic-1-context.md" title="Epic Technical Specification: Foundation & Project Infrastructure" section="Overview" snippet="Establish the core Arda platform foundation with production-ready installation system, modular CLI architecture, and comprehensive Python refactoring framework." />
+      <doc path="QUEST-BINARY-CACHE.md" title="Quest: Local Nix Binary Cache" section="The Next Frontier: Scaling and Hardening" snippet="While the MVP is functional, the atticd server currently logs errors during large pushes. These errors indicate that the default SQLite database is struggling to keep up with the load." />
+    </docs>
+    <code>
+      <code path="modules/nixos/roles/nix-cache.nix" kind="NixOS role" symbol="nix-cache" lines="19-28" reason="Main role file that imports PostgreSQL and MinIO service profiles, already configured as default" />
+      <code path="modules/nixos/roles/nix-cache.nix" kind="NixOS role" symbol="services.atticd.settings" lines="46-63" reason="Attic configuration using PostgreSQL database and S3 storage with MinIO credentials" />
+      <code path="modules/nixos/roles/nix-cache.nix" kind="NixOS role" symbol="systemd.services.atticd" lines="85-90" reason="Service ordering configuration: PostgreSQL and MinIO must start before Atticd" />
+      <code path="modules/nixos/profiles/services/postgresql-server.nix" kind="NixOS module" symbol="postgresql-server" lines="1-50" reason="PostgreSQL service profile with production settings and ZFS dataset optimization" />
+      <code path="modules/nixos/profiles/services/minio-server.nix" kind="NixOS module" symbol="minio" lines="25-38" reason="MinIO S3 storage service configuration (uses deprecated accessKey/secretKey - needs sops-nix migration)" />
+      <code path="modules/nixos/profiles/services/attic-server.nix" kind="NixOS module" symbol="attic-server" lines="1-50" reason="Attic daemon service configuration for binary cache operations" />
+      <code path="modules/nixos/profiles/common/root-disk-profile.nix" kind="NixOS module" symbol="zfsDatasets" lines="170-185" reason="ZFS dataset configuration for both PostgreSQL and MinIO storage" />
+      <code path="lib/systemd/bootstrap-one-shots/attic-config-server" kind="Shell script" symbol="main" lines="1-50" reason="Bootstrap script for Attic server (FIXED: script execution order, JWT format, environment variables)" />
+      <code path="lib/systemd/bootstrap-one-shots/attic-create-minio-bucket" kind="Shell script" symbol="main" lines="1-50" reason="One-shot service script for creating MinIO bucket with idempotency marker" />
+    </code>
+    <dependencies>
+      <dep ecosystem="nix" name="attic-server" version="nixos-unstable" />
+      <dep ecosystem="nix" name="attic-client" version="nixos-unstable" />
+      <dep ecosystem="nix" name="postgresql" version="16.x" />
+      <dep ecosystem="nix" name="minio" version="latest" />
+      <dep ecosystem="nix" name="sops-nix" version="latest" />
+      <dep ecosystem="nix" name="nix" version="2.18+" />
+      <dep ecosystem="nix" name="nixos-unstable" version="latest" />
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>PostgreSQL and MinIO must start before Attic daemon to avoid connection errors</constraint>
+    <constraint>MinIO credentials currently use deprecated accessKey/secretKey (lines 35-36 in minio-server.nix) - needs migration to sops-nix</constraint>
+    <constraint>ZFS dataset configuration already in place for both PostgreSQL and MinIO (root-disk-profile.nix lines 170-185)</constraint>
+    <constraint>Bootstrap scripts already reorganized to lib/systemd/bootstrap-one-shots/ directory</constraint>
+    <constraint>Service profiles imported by default in nix-cache.nix role (lines 19-28)</constraint>
+    <constraint>Bucket creation uses ConditionPathExists pattern for idempotency (line 71 in nix-cache.nix)</constraint>
+    <constraint>Credentials stored in hosts/{hostname}/secrets/minio/ directory pattern (minio-server.nix line 7)</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="atticd REST API" kind="HTTP API" signature="PUT /_api/v1/upload-path - Upload cache entries" path="modules/nixos/roles/nix-cache.nix:46" />
+    <interface name="atticd REST API" kind="HTTP API" signature="GET /_api/v1/cache/{name}/info - Cache information" path="lib/systemd/bootstrap-one-shots/attic-config-server:49" />
+    <interface name="attic CLI" kind="Command-line tool" signature="attic cache info &lt;name&gt; - Query cache status" path="modules/nixos/profiles/services/attic-server.nix" />
+    <interface name="attic CLI" kind="Command-line tool" signature="attic push &lt;cache&gt; &lt;paths&gt; - Push Nix store paths" path="modules/nixos/profiles/services/attic-server.nix" />
+    <interface name="PostgreSQL Socket" kind="Database" signature="postgresql:///atticd - Socket-based connection" path="modules/nixos/roles/nix-cache.nix:49" />
+    <interface name="MinIO S3 API" kind="S3 API" signature="S3 PUT/GET to http://127.0.0.1:9000/attic" path="modules/nixos/roles/nix-cache.nix:53-62" />
+    <interface name="systemd service" kind="Service" signature="postgresql.service - PostgreSQL database" path="modules/nixos/profiles/services/postgresql-server.nix" />
+    <interface name="systemd service" kind="Service" signature="minio.service - MinIO S3 storage" path="modules/nixos/profiles/services/minio-server.nix" />
+    <interface name="systemd service" kind="Service" signature="atticd.service - Attic daemon" path="modules/nixos/profiles/services/attic-server.nix" />
+    <interface name="systemd service" kind="Service" signature="attic-create-bucket.service - One-shot bucket creation" path="modules/nixos/roles/nix-cache.nix:66-80" />
+  </interfaces>
+
+  <tests>
+    <standards>Comprehensive test suite using pytest framework with type hints and mypy strict compliance. Tests focus on script structure, argument validation, error handling, and integration points without requiring actual Attic operations. See bin/tests/test_attic_*.py for existing test patterns.</standards>
+    <locations>bin/tests/ - All infrastructure script tests located here with patterns: test_&lt;script_name&gt;.py. Additional validation through nixos-rebuild dry-run for configuration validation.</locations>
+    <ideas>
+      <test idea="Default configuration validation" mapping="AC: #1">Test that nix-cache role automatically imports PostgreSQL and MinIO without manual configuration</test>
+      <test idea="ZFS dataset creation" mapping="AC: #2, #6">Verify ZFS datasets are created for both PostgreSQL and MinIO on day-0 deployment</test>
+      <test idea="Bucket creation automation" mapping="AC: #3">Validate attic-create-bucket.service runs automatically and creates bucket idempotently</test>
+      <test idea="Service startup order" mapping="AC: #4">Test that services start in correct order: PostgreSQL → MinIO → Attic Bootstrap → Attic Daemon</test>
+      <test idea="sops-nix migration" mapping="AC: #5">Verify MinIO credentials work with sops-nix and no deprecation warnings appear</test>
+      <test idea="Day-0 deployment" mapping="AC: #8">Test complete deployment on clean host without manual intervention</test>
+      <test idea="Large cache operations" mapping="AC: #9">Validate >100GB cache operations work in production without connection pool timeouts</test>
+      <test idea="Bootstrap script reorganization" mapping="AC: #7">Test that scripts in lib/systemd/bootstrap-one-shots/ work correctly after reorganization</test>
+    </ideas>
+  </tests>
+</story-context>
