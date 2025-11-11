@@ -46,5 +46,7 @@
   system.stateVersion = "24.05";
 
   # Set the machine-id from a local file.
-  environment.etc."machine-id".text = builtins.readFile ./secrets/machine-id;
+  # Set the machine-id from sops-encrypted secrets.yaml
+  sops.secrets."machine-id" = {};
+  environment.etc."machine-id".text = config.sops.secrets."machine-id".path;
 }

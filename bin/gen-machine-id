@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-Generate a random machine-id and save it to the specified host's directory.
+Generate a random machine-id and save it as sops-encrypted secret.
 
-This script generates a UUID and saves it to hosts/<hostname>/secrets/machine-id
-for use in the MGK Fleet infrastructure management system.
+This script generates a UUID and saves it to hosts/<hostname>/secrets/machine-id.yaml
+using sops-nix encryption for secure secrets management.
 """
 
 import os
 import sys
+import subprocess
+import tempfile
 from pathlib import Path
 from uuid import uuid4
+import yaml
 
 # Add lib/python to path for uwu package
 sys.path.insert(0, str(Path(__file__).parent.parent / "lib" / "python"))
@@ -28,17 +31,90 @@ def generate_machine_id() -> str:
     return str(uuid4()).replace("-", "")
 
 
-def save_machine_id(id_file: Path, machine_id: str) -> None:
-    """Save the machine ID to a file.
+def save_machine_id_secret(host_dir: Path, machine_id: str) -> None:
+    """Save the machine ID to a sops-encrypted machine-id.yaml file.
 
     Args:
-        id_file: Path where the machine-id should be saved
+        host_dir: Host directory path (should contain secrets/ subdir)
         machine_id: The machine ID string to save
 
     Raises:
         OSError: If the file cannot be written
+        subprocess.CalledProcessError: If sops encryption fails
     """
-    id_file.write_text(machine_id + "\n")
+    secret_file = host_dir / "secrets" / "machine-id.yaml"
+    old_machine_id_file = host_dir / "secrets" / "machine-id"
+
+    # Check if machine-id.yaml already exists
+    if secret_file.exists():
+        uwu.debug(f"Updating existing {secret_file}")
+
+        # Decrypt existing file
+        env = os.environ.copy()
+        env['SOPS_AGE_KEY_FILE'] = str(Path.home() / ".local" / "secrets" / "sops" / "arda" / "age.key")
+        repo_root = Path(__file__).parent.parent
+
+        result = subprocess.run(
+            ['sops', '-d', str(secret_file)],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=repo_root,
+            check=True
+        )
+
+        # Parse existing data
+        try:
+            data = yaml.safe_load(result.stdout) or {}
+        except yaml.YAMLError as e:
+            uwu.error(f"Failed to parse existing machine-id.yaml: {e}")
+            raise
+
+        # Update machine_id
+        data['machine_id'] = machine_id
+        # Remove old comments if they exist
+        if 'comment' in data:
+            del data['comment']
+    else:
+        uwu.debug(f"Creating new {secret_file}")
+        data = {'machine_id': machine_id}
+
+    # Create YAML content with source comments
+    hostname = host_dir.name
+    yaml_content = f"""# Source: hosts/{hostname}/default.nix
+# Purpose: systemd machine-id for consistent host identity
+# Module: base.common
+machine_id: {data['machine_id']}
+"""
+
+    # Write to temp file
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as tf:
+        tf.write(yaml_content)
+        temp_path = tf.name
+
+    try:
+        # Encrypt using sops
+        env = os.environ.copy()
+        env['SOPS_AGE_KEY_FILE'] = str(Path.home() / ".local" / "secrets" / "sops" / "arda" / "age.key")
+        repo_root = Path(__file__).parent.parent
+
+        subprocess.run(
+            ['sops', '--encrypt', '--input-type', 'yaml', '--output-type', 'yaml',
+             '--output', str(secret_file), temp_path],
+            env=env,
+            cwd=repo_root,
+            check=True
+        )
+
+        uwu.debug(f"Successfully encrypted and saved to {secret_file}")
+    finally:
+        # Clean up temp file
+        os.unlink(temp_path)
+
+    # Remove old plain text machine-id file if it exists
+    if old_machine_id_file.exists():
+        uwu.info(f"Removing old plain text file: {old_machine_id_file}")
+        old_machine_id_file.unlink()
 
 
 def validate_hostname(hostname: str) -> bool:
@@ -82,8 +158,8 @@ def validate_hostname(hostname: str) -> bool:
 def main(hostname: str | None, force: bool, verbose: int, silent: bool) -> None:
     """Generate and save a machine-id for HOSTNAME.
 
-    Generates a UUID and saves it to hosts/<hostname>/secrets/machine-id
-    for use in the MGK Fleet infrastructure management system.
+    Generates a UUID and saves it to hosts/<hostname>/secrets/machine-id.yaml
+    using sops-nix encryption for secure secrets management.
 
     If HOSTNAME is not provided, this command will show help.
 
@@ -120,19 +196,20 @@ def main(hostname: str | None, force: bool, verbose: int, silent: bool) -> None:
 
     # Define paths
     host_dir = Path(f"hosts/{hostname}")
-    id_file = host_dir / "secrets" / "machine-id"
+    secret_file = host_dir / "secrets" / "machine-id.yaml"
+    id_file = host_dir / "secrets" / "machine-id"  # Old plain text file
 
     # Check if host directory exists
     if not host_dir.exists():
         uwu.error(f"Host directory '{host_dir}' not found.")
         sys.exit(1)
 
-    # Check if machine-id file already exists
-    if id_file.exists():
+    # Check if machine-id file already exists (either old or new format)
+    if secret_file.exists() or id_file.exists():
         if force:
-            uwu.info(f"Overwriting existing machine-id at {id_file}")
+            uwu.info(f"Overwriting existing machine-id")
         else:
-            if not click.confirm(f"Warning: '{id_file}' already exists. Overwrite?"):
+            if not click.confirm(f"Warning: Machine-id already exists for '{hostname}'. Overwrite?"):
                 uwu.info("Aborting.")
                 sys.exit(0)
             uwu.info("Overwriting existing machine-id...")
@@ -142,15 +219,17 @@ def main(hostname: str | None, force: bool, verbose: int, silent: bool) -> None:
         uwu.debug("Generating new machine ID...")
         machine_id = generate_machine_id()
 
-        # Save to file
-        uwu.debug(f"Saving machine ID to {id_file}")
-        save_machine_id(id_file, machine_id)
+        # Save to sops-encrypted file
+        uwu.debug(f"Saving machine ID to {secret_file}")
+        save_machine_id_secret(host_dir, machine_id)
 
         # Print success message
         uwu.info(f"Successfully generated and saved machine-id for {hostname}")
+        uwu.info(f"  Location: {secret_file}")
+        uwu.info("  The file is encrypted with sops-nix and safe to commit to git.")
 
-    except OSError as e:
-        uwu.error(f"Failed to write machine-id file: {e}")
+    except (OSError, subprocess.CalledProcessError) as e:
+        uwu.error(f"Failed to save machine-id: {e}")
         sys.exit(1)
 
 

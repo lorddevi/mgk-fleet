@@ -56,6 +56,7 @@
         python3Packages.wheel
         python3Packages.pip
         python3Packages.click
+        python3Packages.pyyaml
         # Direnv for automatic environment management
         direnv
       ];

@@ -11,11 +11,17 @@ in
 {
   options.mgk.services.attic.secretFile = lib.mkOption {
     type = lib.types.path;
-    default = "${inputs.self}/hosts/${hostName}/secrets/attic/attic-server.jwt";
-    description = "The path to the HS256 JWT secret file for the Attic server.";
+    default = "/run/secrets/attic-jwt";
+    description = "The path to the RS256 JWT secret file for the Attic server (from sops-nix).";
   };
 
   config = {
+    # Configure sops-secrets for Attic JWT
+    # sops-nix will use the path_regex rules from .sops.yaml to find the file
+    sops.secrets."attic-jwt" = {
+      mode = "0400";
+    };
+
     # Define the one-shot bootstrap service for Attic configuration.
     systemd.services.attic-bootstrap = {
       description = "Initial bootstrap for the Attic server";
@@ -48,13 +54,33 @@ in
 
     users.groups.atticd = {};
 
-    # Create the environment file for the atticd service in a clean namespace.
-    environment.etc."attic/atticd.env" = {
-      text = "ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=${builtins.readFile config.mgk.services.attic.secretFile}";
-      user = "atticd";
-      group = "atticd";
-      mode = "0400";
+    # Create a service to set up the environment file for atticd
+    # This runs before atticd.service to prepare the JWT environment file
+    systemd.services.attic-jwt-setup = {
+      description = "Set up Attic JWT environment file";
+      before = [ "atticd.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        # Read the JWT from the sops-encrypted file and write to env file
+        ExecStart = pkgs.writeScript "setup-attic-jwt" ''
+          #!${pkgs.bash}/bin/bash
+          set -euo pipefail
+
+          # Read the JWT file (decrypted by sops-nix at runtime)
+          JWT_FILE="/run/secrets/attic-jwt"
+
+          # Write to environment file for atticd
+          mkdir -p /etc/attic
+          echo "ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64=$(cat "$JWT_FILE" | tr -d '\n')" > /etc/attic/atticd.env
+
+          chmod 600 /etc/attic/atticd.env
+        '';
+      };
     };
+
+    # Override atticd service to wait for JWT setup
+    systemd.services.atticd.wants = [ "attic-jwt-setup.service" ];
 
     # Point the Attic daemon service to the environment file.
     services.atticd.environmentFile = "/etc/attic/atticd.env";

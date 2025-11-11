@@ -4,6 +4,10 @@
 
 { inputs, ... }:
 
+let
+  # Import the .sops.yaml file into the Nix store
+  sops-yaml = inputs.self + "/.sops.yaml";
+in
 {
   imports = [
     ./network.nix
@@ -16,4 +20,9 @@
     inputs.disko.nixosModules.default
     inputs.sops-nix.nixosModules.sops
   ];
+
+  # Configure sops-nix
+  sops.defaultSopsFile = sops-yaml;
+  # Disable validation of sops files at build time since they're encrypted
+  sops.validateSopsFiles = false;
 }

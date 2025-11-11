@@ -1,10 +1,35 @@
-keys:
-  - &users
-    - pgp: 827F0499EC07081F04170442FC7B744B8DD8C2B7
-
 creation_rules:
-  - path_regex: .*/secrets.yaml$
-    key_groups:
-      - pgp: *users
-        age:
-          - age174u4vslkemkflr4emxkhk2pr79uyx3yc9x3gshk9g0p396klt5mq556mtf
+- key_groups:
+  - age:
+    - age1w745a8axxj78qf59fwxy7y5t5ped0s5qh6njduk9u9t5awnytquqjest0z
+  path_regex: .*
+keys:
+- age1w745a8axxj78qf59fwxy7y5t5ped0s5qh6njduk9u9t5awnytquqjest0z
+- '&test-world-19292': 'age: age17shupepc3y5lx7vvdt26f3e28tj356w3lj4qt0apnw6ryytrtcrs7eh99v'
+- '&test-force-19292': 'age: age1l9hsfxxsrqwaxssw2qrl7qrkk483mspyd6hyad64n3gt4knpa5usdnz43e'
+- '&custom-world-19292': 'age: age1lsqzfhfhmq8w2vdm0hffhpmuw82mg8sjpxchcwan7gansqtmqdlqwamqqh'
+- '&test-gitignore-19292': 'age: age1vypx3pn52klk3rmx8tx0q933w0djhqgdrv2y39zxz3unjgjh09hsy6qucy'
+- '&test-no-dup-19292': 'age: age1e2vxf8jscy9pycy988dtmkmxmdypmumgh0hdjm9h6mt8pkn20v9srmrqeg'
+- '&test-verbose-19292': 'age: age1znxarmzx5296gyapnnw4f59hlv4um9np3ule6gvstnr20fv8dpkq2rre9f'
+- '&test-perms-19292': 'age: age1wa4plzu8ur5vzldevmjpvesm8s7n5a5gxtak372xccn407t9yspq3ev4d6'
+- '&test-world-20147': 'age: age1cuhrnawszjegyt9yda6ksw6ka57ctwwv52pwxfqaxnlenw3m3u6sc6c5qn'
+- '&test-force-20147': 'age: age17u3qmpwzx0j8aknmuuwjxdmu9xfem2pqd3xj6maswhdharjn6gjqvgyaup'
+- '&custom-world-20147': 'age: age1w8kjnecu5k3fg3jdssrnhydczpxd4jn05tlw8ndsd2junlycuc3s6w76wf'
+- '&test-gitignore-20147': 'age: age1c0rcl9up8t93eng9yzce2p7gaxw0fd4ucfrg0ju7mzp2xdkfqqhq5568fh'
+- '&test-no-dup-20147': 'age: age1jzlpexq5tmjtt2jacnqcqsuz58nc9rvy6rlk7uj8saz575zhkakqta9wyy'
+- '&test-verbose-20147': 'age: age1sep7cqn3m5mknktsl2qssp22kh8ykk45zlmfqqr3vkjtxrwyvecqhx2alk'
+- '&test-perms-20147': 'age: age1u89l2uhj7439n650yl5hx3zxkwpz73rtlg60gg9m49x3u0hqedrs6wjsy3'
+- '&test-world-21313': 'age: age1pg02kktt3sd9kcy05m6mjashrp9j7h90knep6nz9rqqqmtagwvyqtwr9kk'
+- '&test-force-21313': 'age: age1rvkq0y4700hdvxv4ejhz37ugt6lry6p6kap06tvpf9ndw5lvfulsygr4e0'
+- '&custom-world-21313': 'age: age18sxq2r9876dh9yna2jufpz08qd0shc3tu9mft34w6x7vx85qxcuq6qwftp'
+- '&test-gitignore-21313': 'age: age1f75xy4aqflse5g9g975lns0eg4v4h2frqw7y27fkflf7jhln5dqqc9t92r'
+- '&test-no-dup-21313': 'age: age1ek5t6shq9eccthas5hg9pt36290cgfmlaehr3c200frthdlf95vqncjk0w'
+- '&test-verbose-21313': 'age: age1a3hyuukemkfc4xmcl9uvc29sj49puc87wywk9hrtudhpcpg8wg9svzufrq'
+- '&test-perms-21313': 'age: age1sztk8dnjxs9qn08gwd0recnl0smhtjfq7wrfy42765z6eggdngqqtuzh2h'
+- '&test-world-21651': 'age: age1d33mm6zkvvuen4sx9p9wwdyjjyt92mg5qqhm4wqc6tg5pqp9fdsqhyxd4p'
+- '&test-force-21651': 'age: age1vj9vuw6we6s9cr5vev7dh3uf0dk3kwhc94d22zgnl4dc37hdv35s26ccgs'
+- '&custom-world-21651': 'age: age1tnat8styzdw63ph08f2mvkzmyxs3kf9lsvf00hd5dsdc8ynvx5pqnzh84g'
+- '&test-gitignore-21651': 'age: age1spp4xq42kzj3cgmx8um94xltseea0st8egud3qxv25lrd2sknyvs6sxx9z'
+- '&test-no-dup-21651': 'age: age1rr9y89uvz8hty9td2hgxfc5m6994zsd2fhuk0xtly9jpdg7tpvkq20jk0v'
+- '&test-verbose-21651': 'age: age12hgdstym2dqxgn3s0cehn3ctyntl8azuxuk2ep9d7qsprz06mufq9gknkk'
+- '&test-perms-21651': 'age: age18mtuaflsd4mp65a5gvtgn4hckm389vlpwjeydh6xh7hmrl0ewg6sqwpaj3'

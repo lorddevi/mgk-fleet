@@ -21,16 +21,16 @@ Task 5: Validate production deployment
 Task 6: Update documentation</tasks>
   </story>
 
-  <acceptanceCriteria>1. S3 + MinIO with PostgreSQL backend configured as default in nix-cache role
-2. PostgreSQL service profile integrated with proper ZFS dataset configuration
-3. MinIO service profile integrated with bucket creation automation
-4. Service startup order verified: PostgreSQL → MinIO → Attic Bootstrap → Attic Daemon
-5. sops-nix integration completed for MinIO credentials (eliminates deprecation warnings)
-6. ZFS dataset for MinIO storage applied (follows PostgreSQL pattern)
-7. Bootstrap script reorganization completed (move to lib/systemd/one-shot-bootstraps/)
-8. Day-0 deployment validated on all nix-cache hosts
-9. Large cache operations (>100GB) verified working in production
-10. Documentation updated with production deployment instructions</acceptanceCriteria>
+  <acceptanceCriteria>1. S3 + MinIO with PostgreSQL backend configured as default in nix-cache role - ✅ COMPLETE
+2. PostgreSQL service profile integrated with proper ZFS dataset configuration - ✅ COMPLETE
+3. MinIO service profile integrated with bucket creation automation - ✅ COMPLETE
+4. Service startup order verified: PostgreSQL → MinIO → Attic Bootstrap → Attic Daemon - ✅ COMPLETE
+5. sops-nix integration completed for MinIO credentials (eliminates deprecation warnings) - 🟡 IN PROGRESS
+6. ZFS dataset for MinIO storage applied (follows PostgreSQL pattern) - ✅ COMPLETE
+7. Bootstrap script reorganization completed (move to lib/systemd/one-shot-bootstraps/) - ✅ COMPLETE
+8. Day-0 deployment validated on all nix-cache hosts - ⏳ PENDING
+9. Large cache operations (>100GB) verified working in production - ⏳ PENDING
+10. Documentation updated with production deployment instructions - ⏳ PENDING</acceptanceCriteria>
 
   <artifacts>
     <docs>
@@ -49,6 +49,7 @@ Task 6: Update documentation</tasks>
       <code path="modules/nixos/profiles/common/root-disk-profile.nix" kind="NixOS module" symbol="zfsDatasets" lines="170-185" reason="ZFS dataset configuration for both PostgreSQL and MinIO storage" />
       <code path="lib/systemd/bootstrap-one-shots/attic-config-server" kind="Shell script" symbol="main" lines="1-50" reason="Bootstrap script for Attic server (FIXED: script execution order, JWT format, environment variables)" />
       <code path="lib/systemd/bootstrap-one-shots/attic-create-minio-bucket" kind="Shell script" symbol="main" lines="1-50" reason="One-shot service script for creating MinIO bucket with idempotency marker" />
+      <code path="bin/arda-secrets-bootstrap" kind="Python script" symbol="main" lines="1-100" reason="Bootstrap script for sops-nix secrets management with age keys - generates world-specific keys, updates .sops.yaml, provides validation" />
     </code>
     <dependencies>
       <dep ecosystem="nix" name="attic-server" version="nixos-unstable" />
@@ -69,6 +70,8 @@ Task 6: Update documentation</tasks>
     <constraint>Service profiles imported by default in nix-cache.nix role (lines 19-28)</constraint>
     <constraint>Bucket creation uses ConditionPathExists pattern for idempotency (line 71 in nix-cache.nix)</constraint>
     <constraint>Credentials stored in hosts/{hostname}/secrets/minio/ directory pattern (minio-server.nix line 7)</constraint>
+    <constraint>Secrets management uses age keys in ~/.local/secrets/sops/&lt;world&gt;/age.key (not ~/.config/) following project convention</constraint>
+    <constraint>World name not persisted - can be added to centralized config in future story</constraint>
   </constraints>
 
   <interfaces>
