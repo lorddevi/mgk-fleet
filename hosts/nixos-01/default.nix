@@ -13,9 +13,6 @@
     # This machine IS a common server.
     ../../modules/nixos/roles/common.nix
 
-    # This machine is a binary cache server.
-    ../../modules/nixos/roles/nix-cache.nix
-
     # Enable VirtualBox Guest Additions for this VM.
     ../../modules/nixos/profiles/features/virtualbox-guest.nix
 
@@ -51,8 +48,19 @@
   # are derived. It's required and should be updated periodically.
   system.stateVersion = "24.05";
 
-  # Set the machine-id from a local file.
   # Set the machine-id from sops-encrypted secrets.yaml
-  sops.secrets."machine-id" = {};
-  environment.etc."machine-id".text = config.sops.secrets."machine-id".path;
+  #sops.secrets."machine-id" = {
+  #  sopsFile = ./secrets/machine-id.yaml;
+  #  key = "machine_id";
+  #  mode = "0400";
+  #};
+  sops.secrets.machine-id = {
+    sopsFile = ./secrets/machine-id.yaml;
+    key = "machine_id";
+    mode = "0400";
+  };
+  #environment.etc."machine-id".text = config.sops.secrets."machine-id".path;
+  #sops.secrets."./secrets/machine-id.yaml" = {
+  #  path = "/etc/machine-id";
+  #};
 }

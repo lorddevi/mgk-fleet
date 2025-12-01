@@ -5,8 +5,7 @@
 { inputs, ... }:
 
 let
-  # Import the .sops.yaml file into the Nix store
-  sops-yaml = inputs.self + "/.sops.yaml";
+  lib = inputs.nixpkgs.lib;
 in
 {
   imports = [
@@ -21,8 +20,20 @@ in
     inputs.sops-nix.nixosModules.sops
   ];
 
+  # Define a custom option for the secrets directory
+  # Hosts can optionally override this if they use a custom secrets directory structure
+  options.mgk.secretsDir = lib.mkOption {
+    type = lib.types.path;
+    default = ../../secrets;
+    description = "Base directory for host-specific encrypted secrets";
+  };
+
   # Configure sops-nix
-  sops.defaultSopsFile = sops-yaml;
-  # Disable validation of sops files at build time since they're encrypted
-  sops.validateSopsFiles = false;
+  #config.sops = {
+  #  #defaultSopsFile = inputs.self + "/.sops.yaml";
+  #  # Disable validation of sops files at build time since they're encrypted
+  #  validateSopsFiles = false;
+  #  age.keyFile = "/home/ld/.local/secrets/sops/arda/age.key";
+  #};
+  #config.sops.age.keyFile = "/home/ld/.local/secrets/sops/arda/age.key";
 }

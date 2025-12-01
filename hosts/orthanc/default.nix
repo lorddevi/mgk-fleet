@@ -45,8 +45,11 @@
   # are derived. It's required and should be updated periodically.
   system.stateVersion = "24.05";
 
-  # Set the machine-id from a local file.
   # Set the machine-id from sops-encrypted secrets.yaml
-  sops.secrets."machine-id" = {};
+  sops.secrets."machine-id" = {
+    sopsFile = ./secrets/machine-id.yaml;
+    key = "machine_id";
+    mode = "0400";
+  };
   environment.etc."machine-id".text = config.sops.secrets."machine-id".path;
 }
