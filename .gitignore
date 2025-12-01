@@ -2,3 +2,4 @@ logs/
 *.log
 result
 age.key
+__pycache__/
